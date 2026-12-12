@@ -296,6 +296,7 @@ async function loadRemote(quiet){
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
       const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff};
       return o;
     });
@@ -412,6 +413,14 @@ function comingUp(d, picked){
   return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Coming up</h2><span class="soft sm">${list.length} game${list.length > 1 ? "s" : ""} in your leagues with no pick yet. The engine researches the biggest ones and only shows a pick it recommends.</span></div>
 <div class="panel" style="gap:0">${leagues.map(l => `<div class="grp">${l}</div>` + list.filter(f => f.league === l).map(f => `<div class="line"><span class="row" style="gap:14px"><span class="num soft" style="min-width:48px">${f.kickoff || ""}</span><b style="font-weight:650">${f.match}</b></span></div>`).join("")).join("")}</div></div>`;
 }
+function passedOn(d){ return DATA.picks.filter(p => p.day === d && p.status === "skipped" && p.lean && !p.pick && leagueOn(p.league)); }
+function noBets(d){
+  const list = passedOn(d).sort((a, b) => String(a.ko || "").localeCompare(String(b.ko || "")));
+  if (!list.length) return "";
+  const why = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /derby|close/.test(t) ? "Too close to call" : /fair/.test(t) ? "No edge in the price" : /bit high/.test(t) ? "Outsider, price a bit high" : /too high/.test(t) ? "Price too high" : /enough/.test(t) ? "Not enough information" : "No bet"; };
+  return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Looked at, no bet</h2><span class="soft sm">${list.length} game${list.length > 1 ? "s" : ""} the engine researched and passed on, with the reason.</span></div>
+<div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${why(p)}</span></div>`).join("")}</div></div>`;
+}
 function viewPicks(){
   const todays = DATA.picks.filter(p => p.day === day && ready(p)), mine = todays.filter(p => leagueOn(p.league));
   const busy = DATA.picks.filter(p => p.day === day && !ready(p) && isBusy(p));
@@ -429,7 +438,8 @@ ${fin.length && ownerKey() ? `<a class="btn" href="#record"><span class="num">${
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 <div class="list">${body}</div>
-${comingUp(day, todays)}
+${past ? "" : noBets(day)}
+${comingUp(day, todays.concat(passedOn(day)))}
 <p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "The green run is our chance of the bet winning. The amber post is the price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only.</p>`;
 }
 function viewPick(id){
@@ -633,7 +643,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 11</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 12</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
