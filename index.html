@@ -91,6 +91,18 @@ a{color:inherit}
 .kind{display:flex;gap:26px;border-bottom:1px solid var(--rule)}
 .kind a{padding:6px 0 12px;margin-bottom:-1px;font-size:18px;font-weight:650;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}
 .kind a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--pitch)}
+.why{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--rule)}
+.why .lead{font-size:15px;line-height:1.4}
+.takes{display:flex;flex-direction:column;gap:6px}
+.take{display:flex;align-items:baseline;gap:8px;font-size:14px;line-height:1.35;color:var(--soft)}
+.take i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--edge)}
+.take[data-k="good"] i{background:var(--pitch)}.take[data-k="warn"] i{background:var(--price)}.take[data-k="bad"] i{background:var(--bad)}
+.take b{color:var(--ink);font-weight:650}
+.betform{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.betform label{gap:4px}
+.big3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.big3 .panel{padding:14px}
+.quiet{align-self:flex-start;padding:12px 0;font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 .find{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
 .tag.plain{background:var(--paper);color:var(--soft);border:1px solid var(--rule)}
 .meter{height:10px;border-radius:5px;background:var(--rule)}
@@ -149,6 +161,7 @@ a{color:inherit}
 .days{max-width:820px}
 .fix{grid-template-columns:64px minmax(220px,1.1fr) minmax(260px,1.3fr) auto;align-items:center;gap:24px;padding:16px 22px}
 .fix .side{flex-direction:column;align-items:flex-end;gap:6px}
+.takes{flex-direction:row;flex-wrap:wrap;gap:6px 26px}
 .pagegrid{display:grid;grid-template-columns:minmax(340px,420px) 1fr;gap:36px;align-items:start}
 .pcol:first-child{position:sticky;top:88px}
 .seg{margin:0;padding:0}
@@ -162,13 +175,13 @@ a{color:inherit}
 <div class="app">
 <header class="bar">
 <a class="brand" href="#picks">FOOTBALL <i>PICKS</i></a>
-<nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#record" data-tab="record" hidden>Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
+<nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 <button class="ctl" data-theme-toggle="1" id="themebtn" aria-label="Switch between light and dark">Dark</button>
 <a class="ctl" href="#leagues">Leagues</a>
 <a class="ctl" href="#owner" id="ownerbtn" hidden>Owner</a>
 </header>
 <main class="view" id="view"><noscript>This site needs JavaScript to show today's picks.</noscript></main>
-<nav class="foot" id="foot" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#record" data-tab="record" hidden>Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
+<nav class="foot" id="foot" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 </div>
 <script>
 /* ===== CONTENT: this block is the only part that changes day to day ===== */
@@ -272,7 +285,9 @@ const mem = {};
 function load(k, d){ try { const v = localStorage.getItem(k); return v === null ? (k in mem ? mem[k] : d) : JSON.parse(v); } catch(e){ return k in mem ? mem[k] : d; } }
 function save(k, v){ mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 
-let live = false, sig = "", coming = [];
+let live = false, sig = "", coming = [], offline = false;
+// When the live picks cannot be reached (the preview inside Claude, or no connection), the page says so instead of looking empty.
+const failed = () => { if (!live && !offline) { offline = true; render(); } };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const deepEsc = v => typeof v === "string" ? esc(v) : Array.isArray(v) ? v.map(deepEsc) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deepEsc(x)])) : v;
 const ready = p => !!p.pick && p.chance != null && p.price != null;
@@ -290,7 +305,7 @@ async function loadRemote(quiet){
     const h = {apikey: SB.key, Authorization: "Bearer " + SB.key};
     const [rp, rc, rf] = await Promise.all([fetch(SB.url + "/rest/v1/picks?select=*&order=day.desc,sort.asc", {headers: h}), fetch(SB.url + "/rest/v1/combos?select=*&order=id.asc", {headers: h}), fetch(SB.url + "/rest/v1/fixtures?select=id,day,kickoff,match,league,state&main=is.true&day=gte." + TODAY + "&order=day.asc,kickoff.asc", {headers: h}).catch(() => null)]);
     if (rf && rf.ok) { const f = await rf.json(); if (Array.isArray(f)) coming = deepEsc(f); }
-    if (!rp.ok) return;
+    if (!rp.ok) { failed(); return; }
     const rows = await rp.json(); if (!Array.isArray(rows) || !rows.length) return;
     DATA.picks = rows.map(raw => {
       const r = deepEsc(raw);
@@ -307,8 +322,8 @@ async function loadRemote(quiet){
     if (rc.ok) { const c = await rc.json(); if (Array.isArray(c) && c.length) DATA.combos = c.map(x => ({day: x.day, legs: x.legs})); }
     const s = DATA.picks.map(p => p.id + (p.status || "") + (p.result || "") + (p.updated || "")).join("|") + "#" + coming.length;
     if (quiet && s === sig) return;
-    sig = s; if (!live) day = startDay(); live = true; render();
-  } catch (e) {}
+    sig = s; if (!live) day = startDay(); live = true; offline = false; render();
+  } catch (e) { failed(); }
 }
 
 buildDays();
@@ -410,12 +425,19 @@ function dayResults(g, level){
   const l = DATA.picks.filter(p => p.day === g && p.result && ready(p) && (!level || level === "all" || p.level === level)), w = l.filter(p => p.result === "Won").length;
   return `<div class="col" style="gap:10px"><h2 class="h2">${toDate(g).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}: ${w} won out of ${l.length}</h2><div class="panel" style="gap:0">${l.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft xs">${p.match.replace(" v ", " " + p.score + " ")}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : "lost"}" style="min-width:40px;text-align:right">${p.result}</span></span></a>`).join("")}</div></div>`;
 }
+// What the research found, on the card itself: the reason in one sentence, then the three findings that matter most.
+function proof(p){
+  const m = String(p.answer || "").match(/^.*?[.!?](?=\s|$)/), lead = m ? m[0] : String(p.answer || "");
+  const f = (p.findings || []).filter(x => x && x.t && Array.isArray(x.take) && x.take[1]).slice(0, 3);
+  if (!lead && !f.length) return "";
+  return `<span class="why">${lead ? `<span class="lead">${lead}</span>` : ""}${f.length ? `<span class="takes">${f.map(x => `<span class="take" data-k="${["good", "warn", "bad"].includes(x.take[0]) ? x.take[0] : "warn"}"><i></i><span><b>${x.t}</b> ${x.take[1]}</span></span>`).join("")}</span>` : ""}${p.factors ? `<span class="xs soft">18-factor run. ${p.factors.n} of 16 scored factors had information.</span>` : ""}</span>`;
+}
 function fixture(p){
   return `<a class="fix" href="#pick-${p.id}">
 <span class="num soft" data-wide="1">${p.ko}</span>
 <span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}</span>
-<span class="side">${chip(p.level)}${status(p)}<span class="go">See the analysis</span></span></a>`;
+<span class="side">${chip(p.level)}${status(p)}<span class="go">Full analysis</span></span>${proof(p)}</a>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -439,7 +461,7 @@ const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#pic
 function viewPicks(){
   const todays = DATA.picks.filter(p => p.day === day && ready(p)), mine = todays.filter(p => leagueOn(p.league));
   const busy = DATA.picks.filter(p => p.day === day && !ready(p) && isBusy(p));
-  const fin = DATA.picks.filter(p => p.result && ready(p) && (p.level === "low" || p.level === "bal")), won = fin.filter(p => p.result === "Won").length;
+  const fin = DATA.picks.filter(p => p.day === TODAY && p.result && ready(p)), won = fin.filter(p => p.result === "Won").length;
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
   let body;
   const past = day < TODAY, wonN = mine.filter(p => p.result === "Won").length, doneN = mine.filter(p => p.result).length;
@@ -455,7 +477,7 @@ function viewPicks(){
   return `${kindTabs("singles")}
 <div class="row between wrap" style="align-items:flex-end;gap:16px">
 <div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? recN + " recommended out of " + all.length + " game" + (all.length > 1 ? "s" : "") + (mine.length && mine.every(p => p.result) ? ", all finished" : "") : "No picks")}</span></div>
-${fin.length && ownerKey() ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">Low risk and Balanced so far</span></a>` : ""}</div>
+${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">today so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
@@ -498,13 +520,60 @@ ${lead}
 <div class="panel">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}
 <div class="row between wrap"><b style="font-weight:650">${inWords(p.chance)}</b><span class="soft sm">${p.chance - p.price > 0 ? "Our chance is " + (p.chance - p.price) + " above the price" : p.chance === p.price ? "Our chance matches the price" : "The price is " + (p.price - p.chance) + " above our chance"}</span></div>
 ${p.level === "long" ? `<span class="soft sm">Pays about ${pays(p.price)} if it wins</span>` : ""}</div>
-<div class="row wrap" style="gap:8px"${ownerKey() ? "" : " hidden"}><button class="btn" data-bet="${id}" aria-pressed="${!!bets[id]}">${bets[id] ? "✓ You placed this bet" : "I placed this bet"}</button>
-<button class="btn" data-call="agree" data-id="${id}" aria-pressed="${mine === "agree"}">I agree</button><button class="btn" data-call="disagree" data-id="${id}" aria-pressed="${mine === "disagree"}">I disagree</button>${ownerKey() ? `<a class="btn" href="#ask" data-askpick="${id}">Ask the AI about this</a>` : ""}</div>
+${p.result && !betOf(id) ? "" : betBox([id], "this bet")}
+<div class="row wrap" style="gap:8px"${ownerKey() ? "" : " hidden"}><button class="btn" data-call="agree" data-id="${id}" aria-pressed="${mine === "agree"}">I agree</button><button class="btn" data-call="disagree" data-id="${id}" aria-pressed="${mine === "disagree"}">I disagree</button>${ownerKey() ? `<a class="btn" href="#ask" data-askpick="${id}">Ask the AI about this</a>` : ""}</div>
 ${p.factors ? `<span class="xs soft">Automatic 18-factor run: ${p.factors.n} of 16 factors had information behind them.</span>` : (p.depth ? `<span class="xs soft">${p.depth}: built from previews and prices, not the full 18-factor run.</span>` : "")}
 ${ownerKey() && !p.result ? `<div class="panel"><span class="soft sm">Owner</span>${isBusy(p) ? `<span class="tag warn" style="align-self:flex-start">Researching again now</span>` : `<div class="row wrap" style="gap:8px"><input class="inp px" inputmode="numeric" placeholder="Price ¢" aria-label="Price now in cents" data-price="re-${id}" value="${ow.prices["re-" + id] != null ? ow.prices["re-" + id] : p.price}"><button class="btn" data-ow="rerun" data-id="${id}">Run the research again</button></div>`}${p.status === "failed" && p.error ? `<span class="tag bad" style="white-space:normal;align-self:flex-start">Last run failed: ${p.error}</span>` : ""}${ow.rmsg ? `<span class="tag bad" style="white-space:normal;align-self:flex-start">${ow.rmsg}</span>` : ""}</div>` : ""}
 </div><div class="pcol">
 <div class="seg" role="tablist">${tabs.map(t => `<button class="day" role="tab" data-ptab="${t[0]}" aria-pressed="${tab === t[0]}">${t[1]}</button>`).join("")}</div>
 ${body}</div></div>`;
+}
+// ---------- my bets (kept on this device only) ----------
+let betForm = "", betErr = "";
+const betKey = ids => ids.length === 1 ? ids[0] : "c:" + ids.slice().sort().join("+");
+const betOf = k => { const v = load("fp_bets", {})[k]; return v ? (v === true ? {} : v) : null; };
+const money = n => { const r = Math.round(n * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2); };
+const koAt = p => new Date(p.day + "T" + (/^\d\d:\d\d$/.test(p.ko || "") ? p.ko : "12:00") + ":00").getTime();
+function betState(k){
+  const v = betOf(k); if (!v) return null;
+  const ids = v.ids || [k], legs = ids.map(byId).filter(p => p && ready(p)); if (!legs.length || legs.length !== ids.length) return null;
+  const market = legs.reduce((a, p) => a * p.price / 100, 1) * 100, price = v.price > 0 ? +v.price : market, stake = v.stake > 0 ? +v.stake : null;
+  const lost = legs.some(p => p.result === "Lost"), won = legs.every(p => p.result === "Won");
+  const playing = !lost && !won && legs.some(p => !p.result && koAt(p) <= Date.now());
+  // Legs that have won count as certain, so a combo's value moves as its games finish.
+  const chance = legs.reduce((a, p) => a * (p.result === "Won" ? 1 : p.result === "Lost" ? 0 : p.chance / 100), 1), pays = stake ? stake * 100 / price : null;
+  return {k, ids, legs, price, stake, lost, won, done: lost || won, playing, pays, worth: pays ? pays * chance : null};
+}
+function betBox(ids, label){
+  const k = betKey(ids), b = betState(k), legs = ids.map(byId).filter(Boolean), market = legs.reduce((a, p) => a * p.price / 100, 1) * 100;
+  if (betForm === k) return `<div class="betform"><label class="col"><span class="xs soft">Your stake</span><input class="inp px" inputmode="decimal" aria-label="Your stake" data-stake="${k}" value="${b && b.stake ? b.stake : load("fp_stake", "")}"></label>
+<label class="col"><span class="xs soft">Price you paid, ¢</span><input class="inp px" inputmode="decimal" aria-label="Price you paid in cents" data-paid="${k}" value="${+(b ? b.price : market).toFixed(1)}"></label>
+<button class="btn main" data-betsave="${k}" data-ids="${ids.join(",")}">Save</button><button class="btn" data-betform="">Cancel</button>${betErr ? `<span class="tag bad">${betErr}</span>` : ""}</div>`;
+  return b ? `<div class="row wrap" style="gap:14px"><a class="btn" href="#bets" aria-pressed="true">✓ In My bets</a><button class="more" data-betform="${k}" style="min-height:0;align-self:center">Change</button></div>` : `<button class="btn" data-betform="${k}" style="align-self:flex-start">I placed ${label}</button>`;
+}
+function betCard(b){
+  const tag = b.won ? `<span class="tag good">Won</span>` : b.lost ? `<span class="tag bad">Lost</span>` : b.playing ? `<span class="tag warn">In play</span>` : `<span class="tag plain">Not started</span>`;
+  const legs = b.legs.map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match}, ${dayLabel(p.day)} ${p.ko || ""}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : Math.round(p.chance) + "%"}</span></a>`).join("");
+  const paid = b.stake ? `<span class="soft sm">Stake ${money(b.stake)} at ${cents(b.price)}</span>` : "";
+  const value = !b.stake ? `<span class="soft sm">Add your stake to see what it pays.</span>`
+    : b.won ? `<div class="row between">${paid}<span class="won num">+${money(b.pays - b.stake)}</span></div>`
+    : b.lost ? `<div class="row between">${paid}<span class="lost num">-${money(b.stake)}</span></div>`
+    : `<div class="row between">${paid}<span class="num">Pays ${money(b.pays)}</span></div>` + (b.playing ? `<span class="soft sm">In play. A live value needs live scores, which are not connected yet.</span>`
+      : `<div class="answer" style="padding:14px;gap:4px"><b>Worth about ${money(b.worth)} now</b><span class="sm">Cash out only if your app offers more than that. If it offers less, stay in.</span></div>`);
+  return `<div class="panel"><div class="row between"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b>${tag}</div><div class="col" style="gap:0">${legs}</div>${value}
+${betForm === b.k ? betBox(b.ids, "") + `<button class="more" data-betdel="${b.k}" style="min-height:0">Remove this bet</button>` : `<button class="more" data-betform="${b.k}" style="min-height:0">Change or remove</button>`}</div>`;
+}
+function viewBets(){
+  const all = Object.keys(load("fp_bets", {})).map(betState).filter(Boolean), first = b => Math.min(...b.legs.map(koAt));
+  const open = all.filter(b => !b.done).sort((a, b) => first(a) - first(b)), fin = all.filter(b => b.done).sort((a, b) => first(b) - first(a));
+  const st = fin.filter(b => b.stake), staked = st.reduce((t, b) => t + b.stake, 0), returned = st.reduce((t, b) => t + (b.won ? b.pays : 0), 0), net = returned - staked;
+  const head = `<div class="col" style="gap:4px"><h1 class="h1">My bets</h1><span class="soft">Saved on this device only. Nobody else sees them.</span></div>`;
+  if (!all.length) return head + `<div class="panel" style="align-items:flex-start"><h2 class="h2">No bets yet</h2><p class="soft">Open a pick or a combo and tap "I placed this bet". It is tracked here.</p><a class="btn" href="#picks">See the picks</a></div>`;
+  return `${head}
+${st.length ? `<div class="big3">${[["Staked", money(staked), ""], ["Returned", money(returned), ""], [net > 0 ? "Up" : net < 0 ? "Down" : "Even", money(Math.abs(net)), net > 0 ? "won" : net < 0 ? "lost" : ""]].map(([a, v, c]) => `<div class="panel" style="gap:4px"><span class="soft sm">${a}</span><span class="h2 num ${c}">${v}</span></div>`).join("")}</div>` : ""}
+${open.length ? `<div class="col" style="gap:10px"><h2 class="h2">Open (${open.length})</h2><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
+${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
+<span class="xs soft">"Worth now" is what the bet pays, times our chance that it wins. It is our estimate, not an offer from any betting app.</span>`;
 }
 function comboCard(ids, title){
   const legs = ids.map(byId).filter(Boolean); if (legs.length < 2) return "";
@@ -513,7 +582,7 @@ function comboCard(ids, title){
   return `<div class="panel"><div class="row between"><b class="h2">${title || legs.length + " picks"}</b>${done ? `<span class="${won ? "won" : "lost"} sm">${won ? "Won" : "Lost"}</span>` : chip(k)}</div>
 <div class="col" style="gap:0">${legs.map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.match}, ${p.ko}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : Math.round(p.chance) + "%"}</span></a>`).join("")}</div>
 ${gauge(chance, price)}${gkey(chance, price)}
-<div class="row between"><span class="soft sm">${inWords(chance)}</span><span class="num">Pays ${pays(price)}</span></div></div>`;
+<div class="row between"><span class="soft sm">${inWords(chance)}</span><span class="num">Pays ${pays(price)}</span></div>${done && !betOf(betKey(ids)) ? "" : betBox(ids, "this combo")}</div>`;
 }
 function ladder(ids){
   const legs = ids.map(byId).filter(Boolean); let c = 1;
@@ -561,7 +630,30 @@ ${canBuild ? `<div class="seg" role="tablist"><button class="day" role="tab" dat
 ${body}`;
 }
 let recLevel = "all";
+const wonN = l => l.filter(p => p.result === "Won").length, share = l => l.length ? Math.round(wonN(l) / l.length * 100) : 0;
+const daysBack = n => { const t = toDate(TODAY); return iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() - n)); };
 function viewRecord(){
+  const done = d => DATA.picks.filter(p => p.day === d && p.result && ready(p)), t = done(TODAY), w = wonN(t), yd = daysBack(1);
+  const left = DATA.picks.filter(p => p.day === TODAY && ready(p) && !p.result).length;
+  return `<div class="col" style="gap:4px"><h1 class="h1">Record</h1><span class="soft">Every pick we showed is counted, won or lost.</span></div>
+<div class="panel"><span class="soft sm">Today</span><span class="h1 num">${t.length ? w + " won, " + (t.length - w) + " lost" : "No finished games yet"}</span>
+${t.length ? `<span class="meter"><i style="width:${share(t)}%"></i></span>` : ""}
+<span class="soft sm">${left ? left + " pick" + (left > 1 ? "s" : "") + " still to play" : t.length ? "All of today's picks have finished" : "No picks today yet"}</span></div>
+${t.length ? dayResults(TODAY, "all") : done(yd).length ? dayResults(yd, "all") : ""}
+<a class="quiet" href="#history">Past 7 days</a>`;
+}
+function viewHistory(){
+  const days = [0, 1, 2, 3, 4, 5, 6].map(daysBack), all = DATA.picks.filter(p => p.result && ready(p) && p.day >= days[6] && p.day <= TODAY);
+  return `<a class="back" href="#record">Back to today</a>
+<div class="col" style="gap:4px"><h1 class="h1">Past 7 days</h1><span class="soft">Every pick we showed, won or lost.</span></div>
+<div class="grid two"><div class="panel"><span class="soft sm">All picks</span><span class="h1 num">${all.length ? wonN(all) + " won out of " + all.length : "None yet"}</span>
+${all.length ? `<span class="meter"><i style="width:${share(all)}%"></i></span><span class="soft sm">${share(all)}% won</span>` : ""}</div>
+<div class="panel" style="gap:0"><span class="soft sm" style="padding-bottom:6px">By level</span>${LEVELS.map(([k]) => { const l = all.filter(p => p.level === k); return `<div class="line">${chip(k)}<span class="row" style="gap:12px"><span class="${l.length ? "num" : "soft sm"}">${l.length ? wonN(l) + " won out of " + l.length : "None"}</span>${l.length ? `<span class="soft sm" style="min-width:44px;text-align:right">${share(l)}%</span>` : ""}</span></div>`; }).join("")}</div></div>
+<div class="panel" style="gap:0"><span class="soft sm" style="padding-bottom:6px">Day by day</span>${days.map(d => { const l = all.filter(p => p.day === d); return `<div class="line"><span style="min-width:64px;font-weight:650">${dayLabel(d)}</span><span class="meter" style="flex:1">${l.length ? `<i style="width:${share(l)}%"></i>` : ""}</span><span class="${l.length ? "num" : "soft sm"}" style="min-width:76px;text-align:right">${l.length ? wonN(l) + " of " + l.length : "No picks"}</span></div>`; }).join("")}</div>
+${days.filter(d => all.some(p => p.day === d)).map(d => dayResults(d, "all")).join("")}
+${ownerKey() ? recordOwner() : ""}`;
+}
+function recordOwner(){
   const every = DATA.picks.filter(p => p.result && ready(p)), won = l => l.filter(p => p.result === "Won").length, pct = l => l.length ? Math.round(won(l) / l.length * 100) + "%" : "";
   const of = k => every.filter(p => p.level === k), core = every.filter(p => p.level === "low" || p.level === "bal");
   const fin = recLevel === "all" ? core : of(recLevel), unitsOf = l => l.reduce((s, p) => s + (p.result === "Won" ? (100 - p.price) / p.price : -1), 0), units = unitsOf(fin);
@@ -569,7 +661,7 @@ function viewRecord(){
   const bets = Object.keys(load("fp_bets", {})).map(byId).filter(Boolean), bf = bets.filter(p => p.result);
   const shown = recLevel === "all" ? every : of(recLevel), days = [...new Set(shown.map(p => p.day))].sort().reverse();
   const name = recLevel === "all" ? "Low risk and Balanced" : levelName(recLevel);
-  return `<div class="col" style="gap:4px"><h1 class="h1">Record</h1><span class="soft">The headline is Low risk and Balanced, the picks meant to win most of the time. Risky and Long shot have their own lines beside it. Every published pick is counted somewhere, won or lost. Only you can see this page for now.</span></div>
+  return `<div class="col" style="gap:4px"><h2 class="h2">Since launch</h2><span class="soft sm">Only you can see this part. The headline is Low risk and Balanced, with Risky and Long shot beside it.</span></div>
 <div class="seg" role="tablist">${[["all", "Overview"]].concat(LEVELS).map(([k, n]) => `<button class="day" role="tab" data-rec="${k}" aria-pressed="${recLevel === k}">${n}${k === "all" ? "" : " (" + of(k).length + ")"}</button>`).join("")}</div>
 <div class="grid two"><div class="panel"><span class="soft sm">${name}, since launch</span><span class="h1 num">${fin.length ? won(fin) + " won out of " + fin.length : "None yet"}</span>
 ${fin.length ? `<span class="row wrap" style="gap:10px"><span class="tag ${won(fin) * 2 >= fin.length ? "good" : "bad"}">${pct(fin)} won</span><span class="soft sm">${units >= 0 ? "Up" : "Down"} ${Math.abs(units).toFixed(1)} units at one unit a bet</span></span>` : ""}</div>
@@ -577,7 +669,7 @@ ${fin.length ? `<span class="row wrap" style="gap:10px"><span class="tag ${won(f
 <div class="line"><span class="soft sm">All four together</span><span class="soft sm">${every.length ? won(every) + " won out of " + every.length + ", " + pct(every) : "None yet"}</span></div></div>
 <div class="panel"><span class="soft sm">Your bets</span><span class="h2 num">${bets.length ? (bf.length ? won(bf) + " won out of " + bf.length : bets.length + " placed, none finished") : "None yet"}</span><span class="soft sm">Tap "I placed this bet" on a pick and it is graded here after the game.</span></div>
 <div class="panel"><span class="soft sm">Your calls</span><span class="h2 num">${calls.length ? a + " agreed, " + d + " disagreed" : "None yet"}</span><span class="soft sm">Agree or disagree on any pick.</span></div></div>
-${days.map(g => dayResults(g, recLevel)).join("")}
+${days.filter(g => recLevel !== "all" || g < daysBack(6)).map(g => dayResults(g, recLevel)).join("")}
 ${recLevel === "all" ? `<div class="panel"><div class="row between"><span class="col"><span class="soft sm">Trial week, before the site. Not counted above</span><b class="num">2 won out of 6</b></span><button class="more" data-trial="1" style="min-height:0">${trialOpen ? "Hide" : "See all"}</button></div>
 ${trialOpen ? DATA.trial.map(([p, r]) => `<div class="line"><span>${p}</span><span class="${r === "Won" ? "won" : "lost"}">${r}</span></div>`).join("") : ""}</div>` : ""}`;
 }
@@ -668,7 +760,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 15</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 16</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -741,27 +833,41 @@ function render(){
   let h = location.hash.replace("#", "");
   if (!h) h = first ? "welcome" : "picks";
   const v = document.getElementById("view");
+  // Anything half-typed in a bet form survives a redraw.
+  const typed = [...v.querySelectorAll("[data-stake],[data-paid]")].map(i => { const f = i.dataset.stake != null ? "stake" : "paid"; return [f, i.dataset[f], i.value, document.activeElement === i]; });
   let tab = "picks";
-  if (h === "welcome") v.innerHTML = viewLeagues(true);
+  const needsLive = ["picks", "combos", "record", "history", "bets"].includes(h) || h.indexOf("pick-") === 0;
+  if (offline && !live && needsLive) v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Picks could not be loaded</h2><p class="soft">This copy cannot reach the live picks. If you opened it inside Claude, open the real site in your browser instead.</p><button class="btn" data-retry="1">Try again</button></div>`;
+  else if (h === "welcome") v.innerHTML = viewLeagues(true);
   else if (h === "leagues") v.innerHTML = viewLeagues(false);
   else if (h === "owner") v.innerHTML = viewOwner();
   else if (h === "ask") { v.innerHTML = viewAsk(); tab = "ask"; }
   else if (h === "combos") v.innerHTML = viewCombos();
-  else if (h === "record" && ownerKey()) { v.innerHTML = viewRecord(); tab = "record"; }
+  else if (h === "record") { v.innerHTML = viewRecord(); tab = "record"; }
+  else if (h === "history") { v.innerHTML = viewHistory(); tab = "record"; }
+  else if (h === "bets") { v.innerHTML = viewBets(); tab = "bets"; }
   else if (h.indexOf("pick-") === 0) v.innerHTML = viewPick(h.slice(5));
   else v.innerHTML = viewPicks();
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   document.getElementById("themebtn").textContent = isDark() ? "Light" : "Dark";
   document.getElementById("ownerbtn").hidden = !ownerKey();
-  document.querySelectorAll("[data-tab=ask],[data-tab=record]").forEach(a => a.hidden = !ownerKey());
-  // A visitor has one section, so the bottom bar would hold a single link: it shows only when there is more than one.
-  document.getElementById("foot").hidden = !ownerKey();
+  document.querySelectorAll("[data-tab=ask]").forEach(a => a.hidden = !ownerKey());
+  typed.forEach(([f, k, val, focus]) => { const i = [...v.querySelectorAll("[data-" + f + "]")].find(x => x.dataset[f] === k); if (i) { i.value = val; if (focus) i.focus(); } });
   const wideNow = window.matchMedia && matchMedia("(min-width:900px)").matches;
   v.querySelectorAll("[data-wide]").forEach(e => e.style.display = wideNow ? "" : "none");
   v.querySelectorAll("[data-narrow]").forEach(e => e.style.display = wideNow ? "none" : "");
 }
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview]"); if (!t) return;
+  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry]"); if (!t) return;
+  if (t.dataset.retry) { offline = false; render(); loadRemote(); return; }
+  if (t.dataset.betform != null) { betForm = t.dataset.betform; betErr = ""; render(); return; }
+  if (t.dataset.betsave) {
+    const k = t.dataset.betsave, val = f => parseFloat(((document.querySelector("[data-" + f + "=\"" + k + "\"]") || {}).value || "").replace(",", ".")), st = val("stake"), pr = val("paid");
+    if (!(st > 0)) betErr = "Type your stake"; else if (!(pr > 0 && pr < 100)) betErr = "The price is between 1 and 99";
+    else { const b = load("fp_bets", {}), ids = t.dataset.ids.split(","), old = b[k] && b[k] !== true ? b[k] : {}; b[k] = Object.assign({stake: st, price: pr, at: old.at || new Date().toISOString()}, ids.length > 1 ? {ids} : {}); save("fp_bets", b); save("fp_stake", st); betForm = ""; betErr = ""; }
+    render(); return;
+  }
+  if (t.dataset.betdel) { const b = load("fp_bets", {}); delete b[t.dataset.betdel]; save("fp_bets", b); betForm = ""; render(); return; }
   if (t.dataset.ow) { ownerAct(t); return; }
   if (t.dataset.chat) { chatAct(t); return; }
   if (t.dataset.askpick) { if (chat.pick !== t.dataset.askpick) { chat.list = []; chat.err = ""; } chat.pick = t.dataset.askpick; return; }
