@@ -88,6 +88,9 @@ a{color:inherit}
 .panel{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
 .seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
 .seg .day{flex:none;min-width:0;padding:0 14px}
+.kind{display:flex;gap:26px;border-bottom:1px solid var(--rule)}
+.kind a{padding:6px 0 12px;margin-bottom:-1px;font-size:18px;font-weight:650;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}
+.kind a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--pitch)}
 .find{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
 .tag.plain{background:var(--paper);color:var(--soft);border:1px solid var(--rule)}
 .meter{height:10px;border-radius:5px;background:var(--rule)}
@@ -159,13 +162,13 @@ a{color:inherit}
 <div class="app">
 <header class="bar">
 <a class="brand" href="#picks">FOOTBALL <i>PICKS</i></a>
-<nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#combos" data-tab="combos">Combo</a><a href="#record" data-tab="record" hidden>Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
+<nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#record" data-tab="record" hidden>Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 <button class="ctl" data-theme-toggle="1" id="themebtn" aria-label="Switch between light and dark">Dark</button>
 <a class="ctl" href="#leagues">Leagues</a>
 <a class="ctl" href="#owner" id="ownerbtn" hidden>Owner</a>
 </header>
 <main class="view" id="view"><noscript>This site needs JavaScript to show today's picks.</noscript></main>
-<nav class="foot" id="foot" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#combos" data-tab="combos">Combo</a><a href="#record" data-tab="record" hidden>Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
+<nav class="foot" id="foot" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#record" data-tab="record" hidden>Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 </div>
 <script>
 /* ===== CONTENT: this block is the only part that changes day to day ===== */
@@ -431,6 +434,8 @@ function noBets(d){
 <div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${cap(whyNot(p))}</span></div>`).join("")}</div></div>`;
 }
 let picksTab = "all";
+// Singles and Combos are two views of the one Picks tab. Each keeps its own address, so the back button and links still work.
+const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#picks" aria-current="${k === "singles"}">Singles</a><a href="#combos" aria-current="${k === "combos"}">Combos</a></nav>`;
 function viewPicks(){
   const todays = DATA.picks.filter(p => p.day === day && ready(p)), mine = todays.filter(p => leagueOn(p.league));
   const busy = DATA.picks.filter(p => p.day === day && !ready(p) && isBusy(p));
@@ -447,7 +452,8 @@ function viewPicks(){
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
   else body = showing.slice().sort(order).map(fixture).join("");
-  return `<div class="row between wrap" style="align-items:flex-end;gap:16px">
+  return `${kindTabs("singles")}
+<div class="row between wrap" style="align-items:flex-end;gap:16px">
 <div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? recN + " recommended out of " + all.length + " game" + (all.length > 1 ? "s" : "") + (mine.length && mine.every(p => p.result) ? ", all finished" : "") : "No picks")}</span></div>
 ${fin.length && ownerKey() ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">Low risk and Balanced so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
@@ -541,14 +547,15 @@ function viewCombos(){
   own = own.filter(id => open.some(p => p.id === id));
   const taken = own.map(byId).filter(Boolean).map(p => p.match), canBuild = open.length >= 2, tab = canBuild && comboTab === "own" ? "own" : "ready";
   let body;
-  if (pool.length < 2) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${pool.length ? "One pick is not a combo" : "No picks for this day yet"}</h2><p class="soft">A combo joins two or more picks from the same day. ${pool.length ? "There is only one so far." : "They appear here as soon as the day has two picks."}</p><a class="btn" href="#picks">See the picks</a></div>`;
+  if (pool.length < 2) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${pool.length ? "One pick is not a combo" : "No picks for this day yet"}</h2><p class="soft">A combo joins two or more picks from the same day. ${pool.length ? "There is only one so far." : "They appear here as soon as the day has two picks."}</p><a class="btn" href="#picks">See the singles</a></div>`;
   else if (tab === "ready") body = sets.map(([k, list]) => `<div class="col" style="gap:10px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">${chip(k)}<span class="soft sm">${LEVEL_SAYS[k]}</span></div><div class="grid">${list.map(c => comboCard(c.ids, COUNT[c.ids.length])).join("")}</div></div>`).join("");
   else body = `<div class="col" style="gap:10px"><span class="soft sm">Each box is one game and our pick for it. Tap the ones you want. The chance falls with each one you add.</span>
 <div class="grid">${open.slice().sort((a, b) => b.chance - a.chance).map(p => { const on = own.includes(p.id), blocked = !on && (own.length >= 10 || taken.includes(p.match));
   return `<button class="toggle" data-own="${p.id}" aria-pressed="${on}" ${blocked ? "disabled style=\"opacity:.4\"" : ""}><span class="col" style="gap:3px"><span class="xs soft" style="font-weight:500">${p.match}, ${p.ko}</span><span>${p.pick}</span></span><span class="col" style="gap:3px;align-items:flex-end"><span style="color:var(--ink);font-size:16px">${Math.round(p.chance)}%</span><span class="xs soft" style="font-weight:500">price ${cents(p.price)}</span></span></button>`; }).join("")}</div>
 ${own.length >= 2 ? `<div class="grid two">${comboCard(own, "Your combo")}${ladder(own)}</div>` : `<div class="panel"><b style="font-weight:650">${own.length ? "Pick one more" : "Nothing picked yet"}</b><span class="soft sm">Your combo shows here once you have tapped two.</span></div>`}
 <div class="panel"><b style="font-weight:650">Why more picks is not safer</b><span class="soft sm">Every pick in a combo has to win, so the chances multiply. Two picks that each win 8 times in 10 both win about 64 times in 100. Five of them all win about 33 times in 100. Ten of them all win about 11 times in 100, which is a long shot, even though each one alone is low risk. The payout grows for the same reason.</span></div></div>`;
-  return `<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${pool.length < 2 ? "No combos" : n + " ready-made combo" + (n > 1 ? "s" : "") + " from " + pool.length + " picks"}. Every part of a combo has to win.</span></div>
+  return `${kindTabs("combos")}
+<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${pool.length < 2 ? "No combos" : n + " ready-made combo" + (n > 1 ? "s" : "") + " from " + pool.length + " picks"}. Every part of a combo has to win.</span></div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${canBuild ? `<div class="seg" role="tablist"><button class="day" role="tab" data-ctab="ready" aria-pressed="${tab === "ready"}">Ready-made (${n})</button><button class="day" role="tab" data-ctab="own" aria-pressed="${tab === "own"}">Build your own${own.length ? " (" + own.length + ")" : ""}</button></div>` : ""}
 ${body}`;
@@ -661,7 +668,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 14</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 15</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -739,7 +746,7 @@ function render(){
   else if (h === "leagues") v.innerHTML = viewLeagues(false);
   else if (h === "owner") v.innerHTML = viewOwner();
   else if (h === "ask") { v.innerHTML = viewAsk(); tab = "ask"; }
-  else if (h === "combos") { v.innerHTML = viewCombos(); tab = "combos"; }
+  else if (h === "combos") v.innerHTML = viewCombos();
   else if (h === "record" && ownerKey()) { v.innerHTML = viewRecord(); tab = "record"; }
   else if (h.indexOf("pick-") === 0) v.innerHTML = viewPick(h.slice(5));
   else v.innerHTML = viewPicks();
@@ -747,6 +754,8 @@ function render(){
   document.getElementById("themebtn").textContent = isDark() ? "Light" : "Dark";
   document.getElementById("ownerbtn").hidden = !ownerKey();
   document.querySelectorAll("[data-tab=ask],[data-tab=record]").forEach(a => a.hidden = !ownerKey());
+  // A visitor has one section, so the bottom bar would hold a single link: it shows only when there is more than one.
+  document.getElementById("foot").hidden = !ownerKey();
   const wideNow = window.matchMedia && matchMedia("(min-width:900px)").matches;
   v.querySelectorAll("[data-wide]").forEach(e => e.style.display = wideNow ? "" : "none");
   v.querySelectorAll("[data-narrow]").forEach(e => e.style.display = wideNow ? "none" : "");
