@@ -76,6 +76,7 @@ a{color:inherit}
 .fix{display:grid;grid-template-columns:1fr;gap:12px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule);text-decoration:none}
 .fix .teams{font-size:14px;color:var(--soft)}
 .fix .pk{font-size:21px;line-height:1.15}
+.star{color:var(--pitch)}
 .fix .side{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .fix>*{min-width:0}
 .list{display:flex;flex-direction:column;gap:10px}
@@ -330,7 +331,15 @@ function isDark(){ const t = document.documentElement.dataset.theme; return t ? 
 const teams = p => p.match.split(" v ");
 function abbr(n){ const w = n.replace(/[^\p{L} ]/gu, "").split(" ").filter(x => x.length > 2); return (w[0] || n).slice(0, 3).toUpperCase(); }
 function badges(p){ const [h, a] = teams(p); return `<span class="row" style="gap:8px"><span class="badge ${p.side === "H" ? "on" : ""}">${abbr(h)}</span><span class="soft sm">v</span><span class="badge ${p.side === "A" ? "on" : ""}">${abbr(a)}</span></span>`; }
-const status = p => p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}</span>` : "");
+const BIG = /\b(real madrid|barcelona|atletico madrid|bayern|dortmund|leverkusen|paris saint germain|psg|marseille|manchester city|manchester united|liverpool|arsenal|chelsea|tottenham|newcastle|juventus|inter|internazionale|milan|napoli|roma|galatasaray|fenerbahce|besiktas|ajax|psv|feyenoord|benfica|porto|sporting cp|sporting lisbon|celtic|rangers)\b/;
+const plainName = t => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ı/g, "i").replace(/[^a-z0-9 ]/g, " ").replace(/\b(fc|cf|ac|sc|de)\b/g, " ").replace(/\s+/g, " ").trim();
+const isBig = p => BIG.test(plainName((p.raw && p.raw.match) || p.match));
+const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "not enough information" : /not checked/.test(t) ? "no price found" : "passed"; };
+// A game the engine researched and passed on still has a full card. This turns it into something the page can draw, marked as no bet.
+const passedCard = p => p && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.price != null ? Object.assign({}, p, {pick: p.lean, nobet: whyNot(p)}) : null;
+const starred = p => ready(p) && !p.nobet && !!p.verdict && (p.verdict[0] === "good" || /^fair price$/i.test(p.verdict[1]));
+const star = p => starred(p) ? `<span class="star" title="Recommended" aria-label="Recommended">★</span> ` : "";
+const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}</span>` : "");
 function gauge(chance, price){
   const c = Math.max(2, Math.min(100, chance)), x = Math.max(1, Math.min(99, price));
   return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, price ${cents(price)}"><div class="track"></div><div class="fill" style="width:${c}%"></div><div class="post" style="left:${x}%"></div></div>`;
@@ -401,7 +410,7 @@ function dayResults(g, level){
 function fixture(p){
   return `<a class="fix" href="#pick-${p.id}">
 <span class="num soft" data-wide="1">${p.ko}</span>
-<span class="col" style="gap:6px"><span class="pk wide">${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
+<span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}</span>
 <span class="side">${chip(p.level)}${status(p)}<span class="go">See the analysis</span></span></a>`;
 }
@@ -410,17 +419,18 @@ function comingUp(d, picked){
   const list = coming.filter(f => f.day === d && f.state === "NS" && leagueOn(f.league) && !picked.some(p => same(p.match, f.match)));
   if (!list.length) return "";
   const leagues = [...new Set(list.map(f => f.league))];
-  return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Coming up</h2><span class="soft sm">${list.length} game${list.length > 1 ? "s" : ""} in your leagues with no pick yet. The engine researches the biggest ones and only shows a pick it recommends.</span></div>
+  return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Coming up</h2><span class="soft sm">${list.length} game${list.length > 1 ? "s" : ""} in your leagues not researched yet. Big clubs go first.</span></div>
 <div class="panel" style="gap:0">${leagues.map(l => `<div class="grp">${l}</div>` + list.filter(f => f.league === l).map(f => `<div class="line"><span class="row" style="gap:14px"><span class="num soft" style="min-width:48px">${f.kickoff || ""}</span><b style="font-weight:650">${f.match}</b></span></div>`).join("")).join("")}</div></div>`;
 }
 function passedOn(d){ return DATA.picks.filter(p => p.day === d && p.status === "skipped" && p.lean && !p.pick && leagueOn(p.league)); }
 function noBets(d){
-  const list = passedOn(d).sort((a, b) => String(a.ko || "").localeCompare(String(b.ko || "")));
+  const list = passedOn(d).filter(p => !(isBig(p) && passedCard(p))).sort((a, b) => String(a.ko || "").localeCompare(String(b.ko || "")));
   if (!list.length) return "";
-  const why = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /derby|close/.test(t) ? "Too close to call" : /fair/.test(t) ? "No edge in the price" : /bit high/.test(t) ? "Outsider, price a bit high" : /too high/.test(t) ? "Price too high" : /enough/.test(t) ? "Not enough information" : "No bet"; };
-  return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Looked at, no bet</h2><span class="soft sm">${list.length} game${list.length > 1 ? "s" : ""} the engine researched and passed on, with the reason.</span></div>
-<div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${why(p)}</span></div>`).join("")}</div></div>`;
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Looked at, no bet</h2><span class="soft sm">${list.length} other game${list.length > 1 ? "s" : ""} the engine researched and passed on, with the reason.</span></div>
+<div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${cap(whyNot(p))}</span></div>`).join("")}</div></div>`;
 }
+let picksTab = "all";
 function viewPicks(){
   const todays = DATA.picks.filter(p => p.day === day && ready(p)), mine = todays.filter(p => leagueOn(p.league));
   const busy = DATA.picks.filter(p => p.day === day && !ready(p) && isBusy(p));
@@ -428,22 +438,29 @@ function viewPicks(){
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
   let body;
   const past = day < TODAY, wonN = mine.filter(p => p.result === "Won").length, doneN = mine.filter(p => p.result).length;
-  if (!todays.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "Games are researched on the day, and from midday the day before."}</p>`}</div>`;
+  // One list for the day: every pick we show, plus the big clubs' games the engine passed on. Big games first, then the starred picks.
+  const bigPassed = past ? [] : passedOn(day).filter(isBig).map(passedCard).filter(Boolean);
+  const all = mine.concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
+  const order = (a, b) => (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
+  if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "Games are researched on the day, and from midday the day before."}</p>`}</div>`;
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right">${p.result || "No result yet"}</span></span></a>`).join("")}</div>`;
-  else if (!mine.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
-  else body = mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price)).map(fixture).join("");
+  else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
+  else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
+  else body = showing.slice().sort(order).map(fixture).join("");
   return `<div class="row between wrap" style="align-items:flex-end;gap:16px">
-<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (mine.length ? mine.length + " pick" + (mine.length > 1 ? "s" : "") + (mine.every(p => p.result) ? ", all finished" : "") : "No picks")}</span></div>
+<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? recN + " recommended out of " + all.length + " game" + (all.length > 1 ? "s" : "") + (mine.length && mine.every(p => p.result) ? ", all finished" : "") : "No picks")}</span></div>
 ${fin.length && ownerKey() ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">Low risk and Balanced so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
+${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
 <div class="list">${body}</div>
 ${past ? "" : noBets(day)}
 ${comingUp(day, todays.concat(passedOn(day)))}
-<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "The green run is our chance of the bet winning. The amber post is the price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only.</p>`;
+<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "★ means we recommend the bet at this price. The green run is our chance of the bet winning. The amber post is the price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only.</p>`;
 }
 function viewPick(id){
-  const p = byId(id); if (!p) return viewPicks();
+  let p = byId(id); if (!p) return viewPicks();
+  p = passedCard(p) || p;
   if (!ready(p)) return `<a class="back" href="#picks">Back to picks</a><div class="col" style="gap:6px"><h1 class="h1">${p.match || "This game"}</h1><span class="soft">${isBusy(p) ? "Being researched now. It takes a few minutes." : p.status === "skipped" ? "The engine looked at this game and passed on it." : "The research did not finish."}</span></div>${ownerKey() && !isBusy(p) ? `<div class="panel" style="align-items:flex-start;max-width:640px">${p.error ? `<span class="tag bad" style="white-space:normal">${p.error}</span>` : ""}<a class="btn" href="#owner">Open owner tools</a></div>` : ""}`;
   const calls = load("fp_calls", {}), mine = calls[id], bets = load("fp_bets", {}), m = model(p), [home, away] = teams(p);
   const tabs = [];
@@ -468,7 +485,8 @@ function viewPick(id){
   return `<div class="pagegrid"><div class="pcol">
 <a class="back" href="#picks">Back to picks</a>
 <div class="col" style="gap:10px"><div class="row wrap" style="gap:10px">${badges(p)}<span class="soft sm">${p.match}</span></div>
-<h1 class="h1">${p.pick}</h1>
+<h1 class="h1">${star(p)}${p.pick}</h1>
+${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a bet we recommend.</span>` : ""}
 <div class="row wrap" style="gap:8px">${chip(p.level)}${status(p)}<span class="soft sm">${p.league}, ${dayLabel(p.day)} ${p.ko}</span></div></div>
 ${lead}
 <div class="panel">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}
@@ -643,7 +661,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 12</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 13</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -734,12 +752,13 @@ function render(){
   v.querySelectorAll("[data-narrow]").forEach(e => e.style.display = wideNow ? "none" : "");
 }
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab]"); if (!t) return;
+  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview]"); if (!t) return;
   if (t.dataset.ow) { ownerAct(t); return; }
   if (t.dataset.chat) { chatAct(t); return; }
   if (t.dataset.askpick) { if (chat.pick !== t.dataset.askpick) { chat.list = []; chat.err = ""; } chat.pick = t.dataset.askpick; return; }
   if (t.dataset.rec) recLevel = t.dataset.rec;
   else if (t.dataset.ctab) comboTab = t.dataset.ctab;
+  else if (t.dataset.pview) picksTab = t.dataset.pview;
   else if (t.dataset.group) { const names = (DATA.leagues.find(g => g[0] === t.dataset.group) || [0, []])[1], on = names.some(leagueOn), l = myLeagues() || {}; names.forEach(n => l[n] = !on); save("fp_leagues", l); }
   else if (t.dataset.day) day = t.dataset.day;
   else if (t.dataset.ptab) pickTab = t.dataset.ptab;
