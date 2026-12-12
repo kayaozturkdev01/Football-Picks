@@ -305,6 +305,16 @@ function dayLabel(id){ return id === TODAY ? "Today" : toDate(id).toLocaleDateSt
 function buildDays(){ const t = new Date(); DATA.days = [0, 1, 2, 3, 4, 5, 6].map(n => { const id = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)); return {id, label: dayLabel(id)}; }); }
 function startDay(){ return TODAY; }
 function rollDay(){ const t = iso(new Date()); if (t === TODAY) return false; TODAY = t; buildDays(); if (day < TODAY) day = TODAY; own = []; if (ow && ow.date < TODAY) ow.date = TODAY; return true; }
+// The site talks about "the bookmaker price" only. Names of markets and bookmakers in the research text are taken out before it is shown.
+const SHOPS = /\b(polymarket|kalshi|smarkets|bet365|william hill|paddy power|betfair( exchange)?|sky ?bet|ladbrokes|pinnacle|unibet|betway|bwin|1xbet|draftkings|fanduel|coral|betfred|888sport|oddschecker|oddsportal)\b/i;
+function scrub(t){
+  if (!/polymarket|kalshi/i.test(t)) return t;
+  return t.replace(/,?\s*not (a |an )?(owner|polymarket) price/gi, "").replace(/[;,]?\s*no polymarket price (was )?given/gi, "").replace(/\s*\(not a price you gave me\)/gi, "").replace(/,?\s*not polymarket/gi, "")
+    .replace(/bookmaker and polymarket price/gi, "bookmaker price").replace(/\b(the )?polymarket price\b/gi, (m, the) => (the || "") + "bookmaker price").replace(/\bon (the )?(polymarket|kalshi)( page)?\b/gi, "at the bookmakers")
+    .replace(/\b(polymarket|kalshi)( traders)? (has|have|shows?|gives?|prices?)\b/gi, (m, a, b, v) => "The market " + (/s$/.test(v) || v === "has" ? v : v === "have" ? "has" : v + "s")).replace(/\b(polymarket|kalshi)\b/gi, "the market").replace(/\s+([;,.])/g, "$1").trim().replace(/^the market/, "The market");
+}
+const srcOnly = t => { const keep = String(t).split(/,\s*/).filter(x => x && !SHOPS.test(x)); return keep.length ? keep.join(", ") : "Bookmaker prices"; };
+const tidy = v => typeof v === "string" ? scrub(v) : Array.isArray(v) ? v.map(tidy) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "src" && typeof x === "string" ? srcOnly(x) : tidy(x)])) : v;
 async function loadRemote(quiet){
   try {
     const h = {apikey: SB.key, Authorization: "Bearer " + SB.key};
@@ -322,7 +332,7 @@ async function loadRemote(quiet){
       const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff};
-      return o;
+      return tidy(o);
     });
     if (rc.ok) { const c = await rc.json(); if (Array.isArray(c) && c.length) DATA.combos = c.map(x => ({day: x.day, legs: x.legs})); }
     const s = DATA.picks.map(p => p.id + (p.status || "") + (p.result || "") + (p.updated || "")).join("|") + "#" + coming.length;
@@ -474,29 +484,30 @@ function viewPicks(){
   const past = day < TODAY, wonN = mine.filter(p => p.result === "Won").length, doneN = mine.filter(p => p.result).length;
   // One list for the day: every pick we show, plus the big clubs' games the engine passed on. Big games first, then the starred picks.
   const bigPassed = past ? [] : passedOn(day).filter(isBig).map(passedCard).filter(p => p && !overdue(p));
-  const over = past ? [] : mine.filter(p => p.result), overWon = over.filter(p => p.result === "Won").length;
-  const all = (past ? mine : mine.filter(p => !p.result)).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
+  const over = past ? [] : mine.filter(p => p.result), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && overdue(p));
+  const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
+  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
   if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "Games are researched on the day, and from midday the day before."}</p>`}</div>`;
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right">${p.result || "No result yet"}</span></span></a>`).join("")}</div>`;
-  else if (!all.length && over.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${overWon} won and ${over.length - overWon} lost out of ${over.length} picks.</p><a class="btn" href="#record">See today's record</a></div>`;
+  else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p><a class="btn" href="#record">See today's record</a></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
   else body = showing.slice().sort(order).map(fixture).join("");
   return `${kindTabs("singles")}
 <div class="row between wrap" style="align-items:flex-end;gap:16px">
-<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? recN + " recommended out of " + all.length + " game" + (all.length > 1 ? "s" : "") + " still to play" : over.length ? "All of today's picks have finished" : "No picks")}</span></div>
+<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? recN + " recommended out of " + all.length + " game" + (all.length > 1 ? "s" : "") + " still to play" : over.length || due.length ? "All of today's picks have finished" : "No picks")}</span></div>
 ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">today so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
 ${!past && showing.some(p => !p.nobet && !p.result) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : ""}
 <div class="list">${body}</div>
-${all.length && over.length ? `<a class="quiet" href="#record">${over.length} finished today: ${overWon} won, ${over.length - overWon} lost</a>` : ""}
+${all.length && (over.length || due.length) ? `<a class="quiet" href="#record">${over.length ? over.length + " finished today: " + overWon + " won, " + (over.length - overWon) + " lost" : "Today's record"}${dueSays ? (over.length ? ", " : ": ") + dueSays : ""}</a>` : ""}
 ${past ? "" : slip()}
 ${past ? "" : noBets(day)}
 ${comingUp(day, todays.concat(passedOn(day)))}
-<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "★ means we recommend the bet at this price. The green run is our chance of the bet winning. The amber post is the price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only.</p>`;
+<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "★ means we recommend the bet at this price. The green run is our chance of the bet winning. The amber post is the bookmaker price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only.</p>`;
 }
 function viewPick(id){
   let p = byId(id); if (!p) return viewPicks();
@@ -799,7 +810,7 @@ function gamesHtml(){
   return groups.map(name => `<div class="grp">${esc(name)}</div>` + list.filter(g => g.league + (g.ours ? "" : ", " + g.country) === name).map(g => {
     const match = g.home + " v " + g.away, p = DATA.picks.find(x => x.day === ow.date && x.raw && x.raw.match === match), open = g.state === "NS" || g.state === "TBD";
     return `<div class="game"><span class="num soft">${esc(g.ko)}</span><b style="font-weight:650">${esc(match)}</b>
-${open && !(p && isBusy(p)) ? `<input class="inp px" inputmode="numeric" placeholder="Price ¢" aria-label="Polymarket price in cents for ${esc(match)}" data-price="${g.id}" value="${esc(ow.prices[g.id] || "")}">` : "<span></span>"}
+${open && !(p && isBusy(p)) ? `<input class="inp px" inputmode="numeric" placeholder="Price ¢" aria-label="Price in cents for ${esc(match)}" data-price="${g.id}" value="${esc(ow.prices[g.id] || "")}">` : "<span></span>"}
 <span class="row wrap" style="gap:8px;justify-content:flex-end">${runTag(p)}${open && !(p && isBusy(p)) ? `<button class="btn" data-ow="run" data-id="${g.id}" ${ow.busy ? "disabled" : ""}>${p ? "Run again" : "Research"}</button>` : (open ? "" : `<span class="soft sm">${g.state === "FT" ? "Finished" : "Started"}</span>`)}</span></div>`; }).join("")).join("") + (cut ? `<p class="soft sm">Showing the first 120. Search to narrow it down.</p>` : "");
 }
 function viewOwner(){
@@ -811,7 +822,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 17</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 18</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -956,6 +967,7 @@ document.addEventListener("input", e => {
   else if (t.dataset.f === "chat") chat.text = t.value;
   else if (t.dataset.f) ow.form[t.dataset.f] = t.value;
 });
+DATA.picks = DATA.picks.map(tidy);
 setTheme(load("fp_theme", null));
 first = !myLeagues();
 if (window.matchMedia) { const mq = matchMedia("(min-width:900px)"); if (mq.addEventListener) mq.addEventListener("change", render); }
