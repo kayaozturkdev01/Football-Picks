@@ -337,7 +337,7 @@ async function loadRemote(quiet){
         plain: r.plain, why: r.why, risk: r.risk, fans: r.fans, result: r.result, score: r.score, status: raw.status, error: r.error, updated: raw.updated_at, fixture: raw.fixture_id};
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
-      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff};
       return tidy(o);
@@ -574,6 +574,7 @@ function viewPick(id){
 ${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a bet we recommend.</span>` : ""}
 <div class="row wrap" style="gap:8px">${chip(p.level)}${status(p)}<span class="soft sm">${p.league}, ${dayLabel(p.day)} ${p.ko}</span></div></div>
 ${lead}
+${p.pm && p.pm.note ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span class="soft">${esc(p.pm.note)}</span></div>` : ""}
 <div class="panel">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}
 <div class="row between wrap"><b style="font-weight:650">${inWords(p.chance)}</b><span class="soft sm">${p.chance - p.price > 0 ? "Our chance is " + (p.chance - p.price) + " above the price" : p.chance === p.price ? "Our chance matches the price" : "The price is " + (p.price - p.chance) + " above our chance"}</span></div>
 ${p.level === "long" ? `<span class="soft sm">Pays about ${pays(p.price)} if it wins</span>` : ""}</div>
@@ -763,6 +764,15 @@ ${recTabs(combos, "history")}
 ${days.map(d => combos ? comboResults(d) : (all.some(p => p.day === d) ? dayResults(d, "all") : "")).join("")}
 ${ownerKey() && !combos ? recordOwner() : ""}`;
 }
+// How favourites did, with and without the warning signs the engine marked before kick-off. Each game is counted once.
+function favTable(){
+  const seen = new Set(), t = {}, add = (k, won) => { t[k] = t[k] || [0, 0]; t[k][0]++; if (won) t[k][1]++; };
+  DATA.picks.forEach(p => { const fv = p.pm && p.pm.fav, key = p.day + " " + p.match; if (!fv || seen.has(key)) return; seen.add(key); const signs = fv.flags || [];
+    add("All favourites", fv.won); add(signs.length >= 2 ? "Two or more warning signs" : signs.length ? "One warning sign" : "No warning signs", fv.won); signs.forEach(k => add(esc(k[0].toUpperCase() + k.slice(1)), fv.won)); });
+  const rows = ["All favourites", "No warning signs", "One warning sign", "Two or more warning signs", "Tired", "Injuries", "Out of form"].filter(k => t[k]);
+  if (!rows.length) return "";
+  return `<div class="panel" style="gap:0"><h2 class="h2" style="padding-bottom:4px">How favourites did</h2><span class="soft sm" style="padding-bottom:8px">Every researched game with a favourite at 60% or more, counted once. A warning sign is something the engine marked against the favourite before kick-off. Grey means fewer than 10 games.</span>${rows.map(k => `<div class="line"><span>${k}</span><span class="row" style="gap:14px;align-items:baseline"><span class="num pct${t[k][0] < 10 ? " thin" : ""}">${Math.round(t[k][1] / t[k][0] * 100)}%</span><span class="soft sm" style="min-width:78px;text-align:right">${t[k][1]}/${t[k][0]} won</span></span></div>`).join("")}</div>`;
+}
 function recordOwner(){
   const every = DATA.picks.filter(p => p.result && ready(p)), won = l => l.filter(p => p.result === "Won").length, pct = l => l.length ? Math.round(won(l) / l.length * 100) + "%" : "";
   const of = k => every.filter(p => p.level === k), core = every.filter(p => p.level === "low" || p.level === "bal");
@@ -772,6 +782,7 @@ function recordOwner(){
   const shown = recLevel === "all" ? every : of(recLevel), days = [...new Set(shown.map(p => p.day))].sort().reverse();
   const name = recLevel === "all" ? "Low risk and Balanced" : levelName(recLevel);
   return `<div class="col" style="gap:4px"><h2 class="h2">Since launch</h2><span class="soft sm">Only you can see this part. The headline is Low risk and Balanced, with Risky and Long shot beside it.</span></div>
+${favTable()}
 <div class="seg" role="tablist">${[["all", "Overview"]].concat(LEVELS).map(([k, n]) => `<button class="day" role="tab" data-rec="${k}" aria-pressed="${recLevel === k}">${n}${k === "all" ? "" : " (" + of(k).length + ")"}</button>`).join("")}</div>
 <div class="grid two"><div class="panel"><span class="soft sm">${name}, since launch</span><span class="h1 num">${fin.length ? won(fin) + " won out of " + fin.length : "None yet"}</span>
 ${fin.length ? `<span class="row wrap" style="gap:10px"><span class="tag ${won(fin) * 2 >= fin.length ? "good" : "bad"}">${pct(fin)} won</span><span class="soft sm">${units >= 0 ? "Up" : "Down"} ${Math.abs(units).toFixed(1)} units at one unit a bet</span></span>` : ""}</div>
@@ -871,7 +882,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 23</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 24</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
