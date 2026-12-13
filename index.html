@@ -117,6 +117,10 @@ a{color:inherit}
 .quiet{align-self:flex-start;padding:12px 0;font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 .find{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
 .tag.plain{background:var(--paper);color:var(--soft);border:1px solid var(--rule)}
+.tag.early{background:transparent;color:var(--price);border:1px dashed var(--price)}
+.earlynote{grid-column:1/-1;font-size:13px;line-height:1.45;color:var(--soft);padding:10px 12px;border:1px dashed var(--price);border-radius:10px}
+.earlynote b{color:var(--ink);font-weight:650}
+.earlybox{border:1px dashed var(--price)}
 .meter{height:10px;border-radius:5px;background:var(--rule)}
 .meter i{display:block;height:10px;border-radius:5px;background:var(--pitch)}
 .meter.lose i{background:var(--edge)}
@@ -337,9 +341,9 @@ async function loadRemote(quiet){
         plain: r.plain, why: r.why, risk: r.risk, fans: r.fans, result: r.result, score: r.score, status: raw.status, error: r.error, updated: raw.updated_at, fixture: raw.fixture_id};
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
-      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (ex.pick) o.lean = esc(ex.pick);
-      o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff};
+      o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff}; o.rawPick = raw.pick || "";
       return tidy(o);
     });
     if (rc.ok) { const c = await rc.json(); if (Array.isArray(c) && c.length) DATA.combos = c.map(x => ({day: x.day, legs: x.legs})); }
@@ -388,7 +392,7 @@ const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").to
 const passedCard = p => p && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.price != null ? Object.assign({}, p, {pick: p.lean, nobet: whyNot(p)}) : null;
 const starred = p => ready(p) && !p.nobet && !!p.verdict && (p.verdict[0] === "good" || /^fair price$/i.test(p.verdict[1]));
 const star = p => starred(p) ? `<span class="star" title="Recommended" aria-label="Recommended">★</span> ` : "";
-const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>` : (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}</span>` : "");
+const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>` : (p.early ? `<span class="tag early">Early look</span>` : "") + (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}</span>` : "");
 function gauge(chance, price){
   const c = Math.max(2, Math.min(100, chance)), x = Math.max(1, Math.min(99, price));
   return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, price ${cents(price)}"><div class="track"></div><div class="fill" style="width:${c}%"></div><div class="post" style="left:${x}%"></div></div>`;
@@ -461,7 +465,7 @@ function legOf(id){
 }
 // What a bet means in plain words, for the bets that are not about one team winning.
 const means = code => code[0] === "O" ? Math.ceil(+code.slice(1)) + " or more goals in the game, both teams together" : code === "B" ? "Each team scores at least once" : code === "D" ? "Level after 90 minutes" : "";
-const canAdd = p => !p.nobet && !p.result && p.day >= TODAY && !started(p);
+const canAdd = p => !p.nobet && !p.result && !p.early && p.day >= TODAY && !started(p);
 function otherBets(p){
   return `<div class="panel">${alts(p).map(a => { const id = "a~" + p.id + "~" + a.code, on = own.includes(id);
     return `<div class="line" style="flex-wrap:wrap"><span class="col"><b style="font-weight:650">${a.label}</b><span class="xs soft">${means(a.code) ? means(a.code) + ". " : ""}${a.ours ? "Our pick, price " + cents(p.price) : a.price != null ? "Bookmaker price about " + cents(a.price) : "Price not checked"}</span></span><span class="row" style="gap:10px"><span class="num">${Math.round(a.chance)}%</span>${chip(levelOf(a.chance))}${canAdd(p) && !a.ours ? `<button class="add" data-own="${id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span></div>`; }).join("")}</div>
@@ -480,6 +484,8 @@ function proof(p){
   if (!lead && !f.length) return "";
   return `<span class="why">${lead ? `<span class="lead">${lead}</span>` : ""}${f.length ? `<span class="takes">${f.map(x => `<span class="take" data-k="${["good", "warn", "bad"].includes(x.take[0]) ? x.take[0] : "warn"}"><i></i><span><b>${x.t}</b> ${x.take[1]}</span></span>`).join("")}</span>` : ""}${p.factors ? `<span class="xs soft">18-factor run. ${p.factors.n} of 16 scored factors had information.</span>` : ""}</span>`;
 }
+// An early look is the full research run days ahead, before team news is out. It is replaced by a fresh run once the game is near.
+const earlyNote = () => `<span class="earlynote"><b>Early look.</b> Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
 function fixture(p){
   const can = canAdd(p), mine = can && betOf(p.id), on = own.includes(p.id);
   const also = can ? alts(p).filter(a => !a.ours && a.code !== "D" && a.chance >= 55 && a.chance <= 93).slice(0, 2) : [];
@@ -487,7 +493,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${p.ko}</span>
 <span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}</span>
-<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
+<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote() : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -503,7 +509,7 @@ function noBets(d){
   if (!list.length) return "";
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Looked at, no bet</h2><span class="soft sm">${list.length} other game${list.length > 1 ? "s" : ""} the engine researched and passed on, with the reason.</span></div>
-<div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${cap(whyNot(p))}</span></div>`).join("")}</div></div>`;
+<div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${p.early ? "Early look: " + whyNot(p) : cap(whyNot(p))}</span></div>`).join("")}</div></div>`;
 }
 let picksTab = "all";
 // Singles and Combos are two views of the one Picks tab. Each keeps its own address, so the back button and links still work.
@@ -522,7 +528,7 @@ function viewPicks(){
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
   const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
-  if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "Games are researched on the day, and from midday the day before."}</p>`}</div>`;
+  if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets an early look first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right">${p.result || "No result yet"}</span></span></a>`).join("")}</div>`;
   else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p><a class="btn" href="#record">See today's record</a></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
@@ -535,7 +541,7 @@ ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out o
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
-${!past && showing.some(p => !p.nobet && !p.result) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : ""}
+${!past && showing.some(p => !p.nobet && !p.result && !p.early) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : ""}
 <div class="list">${body}</div>
 ${all.length && (over.length || due.length) ? `<a class="quiet" href="#record">${over.length ? over.length + " finished today: " + overWon + " won, " + (over.length - overWon) + " lost" : "Today's record"}${dueSays ? (over.length ? ", " : ": ") + dueSays : ""}</a>` : ""}
 ${past ? "" : slip()}
@@ -573,6 +579,8 @@ function viewPick(id){
 <h1 class="h1">${star(p)}${p.pick}</h1>
 ${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a bet we recommend.</span>` : ""}
 <div class="row wrap" style="gap:8px">${chip(p.level)}${status(p)}<span class="soft sm">${p.league}, ${dayLabel(p.day)} ${p.ko}</span></div></div>
+${p.early && !p.result ? `<div class="panel earlybox" style="gap:4px"><span class="sm" style="font-weight:700">Early look</span><span class="soft">This game was researched days ahead, from what is known so far. Team news, press conferences and line-ups are not out yet, so the pick may change. The full research replaces it the day before the game.</span></div>` : ""}
+${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the early look</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the early pick" : "The early look said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
 ${lead}
 ${p.pm && p.pm.note ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span class="soft">${esc(p.pm.note)}</span></div>` : ""}
 <div class="panel">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}
@@ -683,7 +691,7 @@ let comboTab = "ready";
 const LEVEL_SAYS = {low: "All parts win 70 times in 100 or more. Rare for a combo.", bal: "All parts win 55 to 69 times in 100.", risky: "All parts win 35 to 54 times in 100.", long: "All parts win fewer than 35 times in 100. Bigger payout."};
 const COUNT = ["", "", "Two picks", "Three picks", "Four picks", "Five picks"];
 function viewCombos(){
-  const all = DATA.picks.filter(p => p.day === day && ready(p) && leagueOn(p.league)), open = all.filter(p => !p.result && !started(p) && !betOf(p.id)), unplayed = all.filter(p => !p.result && !started(p)), pool = unplayed.length >= 2 ? unplayed : all;
+  const all = DATA.picks.filter(p => p.day === day && ready(p) && !p.early && leagueOn(p.league)), open = all.filter(p => !p.result && !started(p) && !betOf(p.id)), unplayed = all.filter(p => !p.result && !started(p)), pool = unplayed.length >= 2 ? unplayed : all;
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"}), sets = readyCombos(pool), n = sets.reduce((t, x) => t + x[1].length, 0);
   own = own.filter(id => { const p = legOf(id); return p && open.some(q => q.id === (p.base || p.id)); });
   const taken = own.map(legOf).filter(Boolean).map(p => p.match), canBuild = open.length >= 2, tab = canBuild && comboTab === "own" ? "own" : "ready";
@@ -882,7 +890,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 24</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 25</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -906,6 +914,7 @@ function learnPanels(){
   return `<div class="grid two"><div class="panel"><div class="row between wrap"><h2 class="h2">Automatic research</h2><span class="tag ${L.auto_on ? "good" : "bad"}">${L.auto_on ? "On" : "Off"}</span></div>
 <span class="soft sm">From 7am the engine works through the day's biggest European games by itself, and tomorrow's from 5pm. It only publishes a pick it recommends: a good price, or a strong favourite at a fair price. The rest show under Latest runs as "No bet".</span>
 <div class="row wrap" style="gap:8px"><button class="btn" data-ow="auto">${L.auto_on ? "Turn off" : "Turn on"}</button><span class="row" style="gap:6px"><button class="btn" data-ow="max" data-id="-1" aria-label="Fewer games a day">−</button><span class="num">${L.auto_max} games a day</span><button class="btn" data-ow="max" data-id="1" aria-label="More games a day">+</button></span></div>
+<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">Early look at the week ahead: ${L.early_on ? "on" : "off"}</b><span class="xs soft">Each game is researched once early and again in full the day before, so this about doubles the AI cost.</span></span><button class="btn" data-ow="early" style="flex:none">${L.early_on ? "Turn off" : "Turn on"}</button></div>
 <span class="xs soft">Each run may take ${L.run_seconds} seconds and use ${L.searches} searches.</span>
 <div class="row wrap" style="gap:8px"><button class="more" data-ow="schedule" style="min-height:0">Refresh the week's games</button>${ow.smsg ? `<span class="xs soft">${ow.smsg}</span>` : ""}</div></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">What the record says</h2><button class="more" data-ow="review" style="min-height:0">Review now</button></div>
@@ -919,6 +928,7 @@ async function ownerAct(t){
   const a = t.dataset.ow;
   if (a === "schedule") { ow.smsg = "Fetching"; render(); try { const r = await engine({action: "schedule"}); ow.smsg = r.saved + " games saved" + (r.problems && r.problems.length ? ". " + esc(r.problems[0]) : ""); await loadRemote(true); } catch (e) { ow.smsg = esc(say(e)); } return render(); }
   if (a === "auto" && ow.learn) return setLearn({auto_on: !ow.learn.auto_on});
+  if (a === "early" && ow.learn) return setLearn({early_on: !ow.learn.early_on});
   if (a === "max" && ow.learn) return setLearn({auto_max: Math.max(1, ow.learn.auto_max + (+t.dataset.id))});
   if (a === "lesson" && ow.learn && ow.learn.review) { const sug = (ow.learn.review.lessons || []).filter(x => !(ow.learn.lessons || []).includes(x)); return setLearn({lesson: sug[+t.dataset.id]}); }
   if (a === "unlesson" && ow.learn) return setLearn({lesson: ow.learn.lessons[+t.dataset.id], remove: true});
