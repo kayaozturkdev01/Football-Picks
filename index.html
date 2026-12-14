@@ -118,6 +118,8 @@ a{color:inherit}
 .rrow .cnt{text-align:right;white-space:nowrap}
 .rrow.sum{grid-template-columns:190px 1fr 56px 76px}
 .rrow .lab{color:var(--soft);line-height:1.3}
+.livedot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:1px}
+.livebox[data-k="warn"]{background:var(--price-soft)}.livebox[data-k="bad"]{background:var(--bad-soft)}.livebox[data-k="plain"]{background:var(--paper);border:1px solid var(--rule)}
 .rhead{font-size:13px;font-weight:650;padding-top:10px}
 @media(max-width:620px){.rrow.sum{grid-template-columns:1fr 56px 76px}.rrow.sum .lab{grid-column:1/-1;margin-bottom:-6px}}
 .pct.thin,.big.thin{color:var(--soft)}
@@ -617,6 +619,69 @@ const betOf = k => { const v = load("fp_bets", {})[k]; return v ? (v === true ? 
 const money = n => { const r = Math.round(n * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2); };
 const koAt = p => { const t = Date.parse(p.day + "T" + (/^\d\d:\d\d$/.test(p.ko || "") ? p.ko : "12:00") + ":00Z"), at = z => new Date(new Date(t).toLocaleString("en-US", {timeZone: z})).getTime(); return t - (at("Europe/London") - at("UTC")); };
 const started = p => !p.result && koAt(p) <= Date.now(), overdue = p => koAt(p) + 135 * 60000 < Date.now();
+// ---------- live tracker ----------
+// The engine writes the score, minute and red cards of games in play into the games store about once a minute. My bets reads them here.
+let LIVE = {}, liveT = null, offers = {};
+const legBase = p => p.isAlt ? byId(p.base) : p;
+const legCode = p => p.isAlt ? String(p.id).split("~")[2] : "";
+const legWins = p => p.isAlt ? ((i, j) => altWins(legCode(p), i, j)) : ((i, j) => winsBet(p, i, j));
+function liveIds(){
+  const s = new Set();
+  Object.keys(load("fp_bets", {})).forEach(k => { const v = betOf(k); ((v && v.ids) || [k]).forEach(id => { const p = legOf(id), b = p && legBase(p); if (b && b.fixture && !b.result && koAt(b) <= Date.now() + 5 * 60000) s.add(b.fixture); }); });
+  return [...s];
+}
+async function loadLive(){
+  const ids = liveIds(); if (!ids.length) return;
+  try {
+    const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,live&id=in.(" + ids.join(",") + ")", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
+    let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } });
+    // Do not redraw while someone is typing a stake or an offer.
+    const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
+    if (changed && !typing && /^(bets|pick-)/.test(location.hash.slice(1))) render();
+  } catch (e) { /* offline: the page keeps its last numbers */ }
+}
+function liveWatch(){ const need = liveIds().length > 0; if (need && !liveT) { loadLive(); liveT = setInterval(loadLive, 45000); } else if (!need && liveT) { clearInterval(liveT); liveT = null; } }
+const liveOf = p => { const b = legBase(p); if (!b || p.result || !b.fixture || koAt(b) > Date.now()) return null; return LIVE[b.fixture] || null; };
+// The chance that a bet wins from here: the goals so far, plus the goals still to come drawn from the pre-match rates for the time left.
+// A team with a man sent off scores less and lets in more. Bets are settled at 90 minutes, so extra time gives no live number.
+function liveChance(p, L){
+  if (L.phase === "ET") return null;
+  const wins = legWins(p); if (L.ft) return wins(L.h, L.a) ? 100 : 0;
+  const m = model(legBase(p)); if (!m) return null;
+  const gone = L.phase === "1H" ? Math.min(L.min, 47) : L.phase === "HT" ? 47 : 47 + Math.min(Math.max(L.min - 45, 0), 47), left = Math.max(0, 96 - gone) / 96;
+  const rH = (L.reds && L.reds.H) || 0, rA = (L.reds && L.reds.A) || 0;
+  const lh = m.lh * left * Math.pow(0.67, rH) * Math.pow(1.15, rA), la = m.la * left * Math.pow(0.67, rA) * Math.pow(1.15, rH);
+  let t = 0; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) if (wins(L.h + i, L.a + j)) t += pois(lh, i) * pois(la, j);
+  return Math.max(0, Math.min(100, t * 100));
+}
+function liveNote(p, L){
+  const b = legBase(p), [home, away] = teams(b), code = legCode(p), over = p.isAlt ? (code[0] === "O" ? +code.slice(1) : null) : (b.side === "O" ? b.goals[0] : null), under = !p.isAlt && b.side === "U" ? b.goals[0] : null, tot = L.h + L.a;
+  const when = L.phase === "ET" ? "Extra time" : L.ft ? "Full time" : L.phase === "HT" ? "Half-time" : L.min + (L.min >= 90 ? "+'" : "'");
+  let t = when + ": " + home + " " + L.h + "-" + L.a + " " + away + ".";
+  if (L.phase === "ET") return t + " This bet was settled at 90 minutes. The result will follow.";
+  if (over != null) t += tot > over ? " Already over " + over + "." : L.ft ? "" : " Needs " + (Math.floor(over) + 1 - tot) + " more goal" + (Math.floor(over) + 1 - tot === 1 ? "" : "s") + ".";
+  if (under != null && !L.ft) t += tot < under ? " " + (Math.ceil(under) - tot) + " more goal" + (Math.ceil(under) - tot === 1 ? "" : "s") + " would lose it." : "";
+  const rH = (L.reds && L.reds.H) || 0, rA = (L.reds && L.reds.A) || 0;
+  if (rH) t += " " + home + " down to " + (11 - rH) + " men."; if (rA) t += " " + away + " down to " + (11 - rA) + " men.";
+  return t;
+}
+// What to do with a bet in play. The number to act on is what the bet is worth now: what it pays, times the chance it wins from here.
+function liveAdvice(b){
+  const now = b.chance * 100, pre = b.pre * 100, off = offers[b.k], take = b.worth != null ? money(Math.floor(b.worth * 0.95 * 100) / 100) : "";
+  if (now >= 99.5) return ["good", "As good as won", "Nothing left to decide. There is no reason to cash out."];
+  if (now <= 0.5) return ["bad", "This one is gone", "It can no longer win. The result will be confirmed shortly."];
+  if (off > 0 && b.worth != null) { const r = off / b.worth, short = Math.round((1 - r) * 100);
+    if (r >= 0.95) return ["good", "Fair offer: take it if you want to be sure", money(off) + " is about what this bet is worth right now (" + money(b.worth) + "). You give up almost nothing by taking it."];
+    if (r >= 0.85) return ["warn", "Stay in, unless you want the money now", "The offer is " + short + "% under what the bet is worth right now (" + money(b.worth) + "). That gap is the price of being sure."];
+    return ["bad", "Poor offer: stay in", "The offer is " + short + "% under what the bet is worth right now (" + money(b.worth) + ")."]; }
+  const rule = take ? " Cash out only for " + take + " or more." : "";
+  // A long combo starts with a small chance, so "up" and "down" are judged in proportion as well as in points.
+  const up = now - pre >= 10 || (now >= pre * 1.3 && now - pre >= 3), down = pre - now >= 10 || (now <= pre * 0.7 && pre - now >= 3);
+  if (up) return ["good", "Going well: stay in", "The chance has gone up from " + Math.round(pre) + "% to " + Math.round(now) + "%." + rule];
+  if (!down) return ["plain", "On track: stay in", "The chance is " + Math.round(now) + "%, close to the " + Math.round(pre) + "% it started at." + rule];
+  if (now >= Math.min(25, pre * 0.5)) return ["warn", "Under pressure", "The chance has dropped from " + Math.round(pre) + "% to " + Math.round(now) + "%." + (take ? " If you want out, take " + take + " or more. Less than that gives money away." : "")];
+  return ["bad", "Unlikely now", "The chance is down to " + (now < 10 ? now.toFixed(1) : Math.round(now)) + "%." + (b.worth != null ? " A fair cash-out is only about " + money(b.worth) + ". Take an offer near that if you want something back." : "")];
+}
 function betState(k){
   const v = betOf(k); if (!v) return null;
   const ids = v.ids || [k], legs = ids.map(legOf).filter(p => p && (p.isAlt || ready(p))); if (!legs.length || legs.length !== ids.length) return null;
@@ -624,8 +689,10 @@ function betState(k){
   const lost = legs.some(p => p.result === "Lost"), won = legs.every(p => p.result === "Won");
   const playing = !lost && !won && legs.some(p => !p.result && koAt(p) <= Date.now());
   // Legs that have won count as certain, so a combo's value moves as its games finish.
-  const chance = legs.reduce((a, p) => a * (p.result === "Won" ? 1 : p.result === "Lost" ? 0 : p.chance / 100), 1), pays = stake ? stake * 100 / price : null;
-  return {k, ids, legs, price, stake, lost, won, done: lost || won, playing, pays, worth: pays ? pays * chance : null};
+  const live = legs.map(p => { const L = liveOf(p), now = L ? liveChance(p, L) : null; return {L, now}; });
+  const chance = legs.reduce((a, p, i) => a * (p.result === "Won" ? 1 : p.result === "Lost" ? 0 : live[i].now != null ? live[i].now / 100 : p.chance / 100), 1), pays = stake ? stake * 100 / price : null;
+  const pre = legs.reduce((a, p) => a * p.chance / 100, 1);
+  return {k, ids, legs, live, hasLive: live.some(x => x.now != null), price, stake, lost, won, done: lost || won, playing, pays, chance, pre, worth: pays ? pays * chance : null};
 }
 function betBox(ids, label){
   const k = betKey(ids), b = betState(k), legs = ids.map(legOf).filter(Boolean), market = legs.reduce((a, p) => a * p.price / 100, 1) * 100;
@@ -636,12 +703,16 @@ function betBox(ids, label){
 }
 function betCard(b){
   const tag = b.won ? `<span class="tag good">Won</span>` : b.lost ? `<span class="tag bad">Lost</span>` : b.playing ? `<span class="tag warn">In play</span>` : `<span class="tag plain">Not started</span>`;
-  const legs = b.legs.map(p => `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match}, ${dayLabel(p.day)} ${p.ko || ""}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : Math.round(p.chance) + "%"}</span></a>`).join("");
+  const legs = b.legs.map((p, i) => { const lv = b.live[i], on = lv.L && !p.result, begun = !p.result && koAt(legBase(p)) <= Date.now();
+    return `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${on ? `<i class="livedot" aria-hidden="true"></i>` + liveNote(p, lv.L) : (p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match) + ", " + dayLabel(p.day) + " " + (p.ko || "") + (begun ? ". No live score for this game yet." : "")}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : on && lv.now != null ? `<b class="num" style="color:var(--ink)">${lv.now >= 99.5 ? "100" : lv.now < 10 && lv.now > 0 ? lv.now.toFixed(1) : Math.round(lv.now)}%</b> now` : Math.round(p.chance) + "%"}</span></a>`; }).join("");
+  const adv = b.playing && b.hasLive ? liveAdvice(b) : null;
+  const livebox = adv ? `<div class="answer livebox" data-k="${adv[0]}" style="padding:14px;gap:6px"><b>${adv[1]}</b><span class="sm">${adv[2]}</span>
+${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4px"><span class="sm">Worth about <b class="num">${money(b.worth)}</b> now</span><label class="row" style="gap:8px"><span class="sm">Offer you see</span><input class="inp px" inputmode="decimal" aria-label="The cash-out offer you are being shown" data-offer="${b.k}" value="${offers[b.k] || ""}" style="width:92px"></label></div>` : ""}</div>` : "";
   const paid = b.stake ? `<span class="soft sm">Stake ${money(b.stake)} at ${cents(b.price)}</span>` : "";
-  const value = !b.stake ? `<span class="soft sm">Add your stake to see what it pays.</span>`
+  const value = !b.stake ? (livebox || "") + `<span class="soft sm">Add your stake to see what it pays${adv ? " and what it is worth now" : ""}.</span>`
     : b.won ? `<div class="row between">${paid}<span class="won num">+${money(b.pays - b.stake)}</span></div>`
     : b.lost ? `<div class="row between">${paid}<span class="lost num">-${money(b.stake)}</span></div>`
-    : `<div class="row between">${paid}<span class="num">Pays ${money(b.pays)}</span></div>` + (b.playing ? `<span class="soft sm">In play. A live value needs live scores, which are not connected yet.</span>`
+    : `<div class="row between">${paid}<span class="num">Pays ${money(b.pays)}</span></div>` + (b.playing ? (livebox || `<span class="soft sm">${b.live.some(x => x.L) ? "No live value: this bet was settled at 90 minutes and the result will follow." : "In play. There is no live score for this game yet, so there is no live value."}</span>`)
       : `<div class="answer" style="padding:14px;gap:4px"><b>Worth about ${money(b.worth)} now</b><span class="sm">Cash out only if your app offers more than that. If it offers less, stay in.</span></div>`);
   return `<div class="panel"><div class="row between"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b>${tag}</div><div class="col" style="gap:0">${legs}</div>${value}
 ${betForm === b.k ? betBox(b.ids, "") + `<button class="more" data-betdel="${b.k}" style="min-height:0">Remove this bet</button>` : `<button class="more" data-betform="${b.k}" style="min-height:0">Change or remove</button>`}</div>`;
@@ -659,7 +730,7 @@ ${st.length ? `<div class="big3">${[["Staked", money(staked), ""], ["Returned", 
 ${heavy ? `<div class="panel" style="border-color:var(--price);gap:4px"><b style="font-weight:650">${legOf(top).pick} is in ${counts[top]} of your ${open.length} open bets</b><span class="soft sm">If it loses, all ${counts[top]} of them lose.</span></div>` : ""}
 ${open.length ? `<div class="col" style="gap:10px"><h2 class="h2">Open (${open.length})</h2><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
 ${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
-<span class="xs soft">"Worth now" is what the bet pays, times our chance that it wins. It is our estimate, not an offer from any betting app.</span>`;
+<span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
 }
 function slip(){
   const legs = own.map(legOf).filter(Boolean), n = legs.length; if (!n) return "";
@@ -953,7 +1024,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 30</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 31</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1048,6 +1119,7 @@ function render(){
   else v.innerHTML = viewPicks();
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const tb = document.getElementById("themebtn"); tb.innerHTML = isDark() ? ICON_SUN : ICON_MOON; tb.setAttribute("aria-label", isDark() ? "Switch to light" : "Switch to dark"); tb.title = isDark() ? "Light" : "Dark";
+  liveWatch();
   document.getElementById("ownerbtn").hidden = !ownerKey();
   document.querySelectorAll("[data-tab=ask]").forEach(a => a.hidden = !ownerKey());
   typed.forEach(([f, k, val, focus]) => { const i = [...v.querySelectorAll("[data-" + f + "]")].find(x => x.dataset[f] === k); if (i) { i.value = val; if (focus) i.focus(); } });
@@ -1103,6 +1175,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.done) { if (!myLeagues()) save("fp_leagues", {}); first = false; if (!location.hash) render(); return; }
   render();
 });
+document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.offer) { const v = parseFloat(String(t.value).replace(",", ".")); if (v > 0) offers[t.dataset.offer] = v; else delete offers[t.dataset.offer]; render(); } });
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.dataset.price) ow.prices[t.dataset.price] = t.value;
