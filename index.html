@@ -215,7 +215,7 @@ a{color:inherit}
 <script>
 /* ===== CONTENT: this block is the only part that changes day to day ===== */
 const DATA = {
-  leagues: [["Europe",["Champions League","Europa League","Conference League"]],["England",["Premier League","Championship","FA Cup","Carabao Cup"]],["Spain",["La Liga","LaLiga 2","Copa del Rey"]],["Italy",["Serie A","Serie B","Coppa Italia"]],["Germany",["Bundesliga","2. Bundesliga","DFB-Pokal"]],["France",["Ligue 1","Ligue 2","Coupe de France"]],["Netherlands and Portugal",["Eredivisie","KNVB Cup","Primeira Liga","Taça de Portugal"]],["Rest of Europe",["Süper Lig","Turkish Cup","Belgian Pro League","Scottish Premiership","Scottish Cup","Austrian Bundesliga","Swiss Super League","Greek Super League","Danish Superliga","Eliteserien","Allsvenskan","Ekstraklasa","Czech First League"]],["International",["World Cup","Euros","Nations League","World Cup qualifying","Euro qualifying","International friendlies"]]],
+  leagues: [["Europe",["Champions League","Europa League","Conference League"]],["England",["Premier League","Championship","FA Cup","Carabao Cup"]],["Spain",["La Liga","LaLiga 2","Copa del Rey"]],["Italy",["Serie A","Serie B","Coppa Italia"]],["Germany",["Bundesliga","2. Bundesliga","DFB-Pokal"]],["France",["Ligue 1","Ligue 2","Coupe de France"]],["Netherlands and Portugal",["Eredivisie","KNVB Cup","Primeira Liga","Taça de Portugal"]],["Rest of Europe",["Süper Lig","Turkish Cup","Belgian Pro League","Scottish Premiership","Scottish Cup","Austrian Bundesliga","Swiss Super League","Greek Super League","Danish Superliga","Eliteserien","Allsvenskan","Ekstraklasa","Czech First League","Croatian HNL","Hungarian NB I","Romanian Superliga","Serbian SuperLiga","Ukrainian Premier League"]],["International",["World Cup","Euros","Nations League","World Cup qualifying","Euro qualifying","International friendlies"]]],
   picks: [
     {id:"almeria",side:"H",probs:[55,24,21],goals:[2.5,48],checks:[0,0,1,1,1,0,1,0,1,0,0],day:"2026-12-11",league:"LaLiga 2",level:"bal",pick:"Almería to win",match:"Almería v Albacete",ko:"19:30",price:57,chance:55,
      verdict:["warn","About fair"],depth:"Quick read",
@@ -342,13 +342,13 @@ const tidy = v => typeof v === "string" ? scrub(v) : Array.isArray(v) ? v.map(ti
 async function loadRemote(quiet){
   try {
     const h = {apikey: SB.key, Authorization: "Bearer " + SB.key};
-    const [rp, rc, rf] = await Promise.all([fetch(SB.url + "/rest/v1/picks?select=*&order=day.desc,sort.asc", {headers: h}), fetch(SB.url + "/rest/v1/combos?select=*&order=id.asc", {headers: h}), fetch(SB.url + "/rest/v1/fixtures?select=id,day,kickoff,match,league,state&main=is.true&day=gte." + TODAY + "&order=day.asc,kickoff.asc", {headers: h}).catch(() => null)]);
-    if (rf && rf.ok) { const f = await rf.json(); if (Array.isArray(f)) coming = deepEsc(f); }
+    const [rp, rc, rf] = await Promise.all([fetch(SB.url + "/rest/v1/picks?select=*&order=day.desc,sort.asc", {headers: h}), fetch(SB.url + "/rest/v1/combos?select=*&order=id.asc", {headers: h}), fetch(SB.url + "/rest/v1/fixtures?select=id,day,kickoff,match,league,state&day=gte." + TODAY + "&order=day.asc,kickoff.asc", {headers: h}).catch(() => null)]);
+    if (rf && rf.ok) { const f = await rf.json(); if (Array.isArray(f)) coming = deepEsc(f).filter(x => !/play-?offs?|\b(u1\d|u2[0-3]|women|youth|reserve)/i.test(x.league || "")).map(x => ({...x, league: lname(x.league)})); }
     if (!rp.ok) { failed(); return; }
     const rows = await rp.json(); if (!Array.isArray(rows) || !rows.length) return;
     DATA.picks = rows.map(raw => {
       const r = deepEsc(raw);
-      const m = {id: r.id, day: r.day, league: r.league, level: r.level, pick: r.pick, match: r.match, ko: r.kickoff, price: r.price == null ? null : +r.price, chance: r.chance == null ? null : +r.chance,
+      const m = {id: r.id, day: r.day, league: lname(r.league), level: r.level, pick: r.pick, match: r.match, ko: r.kickoff, price: r.price == null ? null : +r.price, chance: r.chance == null ? null : +r.chance,
         verdict: r.verdict_kind ? [r.verdict_kind, r.verdict_text] : null, depth: r.depth, answer: r.answer, findings: r.findings, out: r.team_news, before: r.before_bet,
         plain: r.plain, why: r.why, risk: r.risk, fans: r.fans, result: r.result, score: r.score, status: raw.status, error: r.error, updated: raw.updated_at, fixture: raw.fixture_id};
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
@@ -389,6 +389,9 @@ function inWords(c){
   if (best.e > 3) { const n = Math.max(1, Math.round(c / 5)), g = gcd(n, 20); best = {n: n / g, d: 20 / g}; }
   return `Wins about ${best.n} time${best.n > 1 ? "s" : ""} in ${best.d}`;
 }
+// Leagues the feed names in its own way get the name used on this site.
+const LNAME = {"1. HNL, Croatia": "Croatian HNL", "Chance Liga, Czech Republic": "Czech First League", "Super League, Greece": "Greek Super League", "NB I, Hungary": "Hungarian NB I", "Superliga, Romania": "Romanian Superliga", "Super Liga, Serbia": "Serbian SuperLiga", "Premier League, Ukraine": "Ukrainian Premier League", "Turkish Cup, Turkey": "Turkish Cup"};
+function lname(n){ return LNAME[n] || n; }
 function myLeagues(){ return load("fp_leagues", null); }
 function leagueOn(n){ const l = myLeagues(); return !l || l[n] !== false; }
 function setTheme(t){ if (t) document.documentElement.dataset.theme = t; }
@@ -1067,7 +1070,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 33</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 34</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
