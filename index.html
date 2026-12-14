@@ -591,7 +591,7 @@ ${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a b
 ${p.early && !p.result ? `<div class="panel earlybox" style="gap:4px"><span class="sm" style="font-weight:700">Early look</span><span class="soft">This game was researched days ahead, from what is known so far. Team news, press conferences and line-ups are not out yet, so the pick may change. The full research replaces it the day before the game.</span></div>` : ""}
 ${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the early look</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the early pick" : "The early look said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
 ${lead}
-${p.pm && p.pm.note ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span class="soft">${esc(p.pm.note)}</span></div>` : ""}
+${p.pm && p.pm.note ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span class="soft">${esc(p.pm.note)}</span>${p.pm.call && p.pm.why ? `<span class="row wrap" style="gap:8px;padding-top:6px;align-items:baseline">${callTag(p.pm.call)}<span class="soft">${esc(p.pm.why)}</span></span>` : ""}</div>` : ""}
 <div class="panel">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}
 <div class="row between wrap"><b style="font-weight:650">${inWords(p.chance)}</b><span class="soft sm">${p.noprice ? "No bookmaker price to compare with yet" : p.chance - p.price > 0 ? "Our chance is " + (p.chance - p.price) + " above the price" : p.chance === p.price ? "Our chance matches the price" : "The price is " + (p.price - p.chance) + " above our chance"}</span></div>
 ${p.level === "long" ? `<span class="soft sm">Pays about ${pays(p.price)} if it wins</span>` : ""}</div>
@@ -791,6 +791,25 @@ ${days.map(d => combos ? comboResults(d) : (all.some(p => p.day === d) ? dayResu
 ${ownerKey() && !combos ? recordOwner() : ""}`;
 }
 // How favourites did, with and without the warning signs the engine marked before kick-off. Each game is counted once.
+// The self-review: after the result, the pick is judged on the decision, not only the score.
+const CALLS = {right: ["good", "Right call"], lucky: ["warn", "Won with luck"], unlucky: ["warn", "Unlucky"], wrong: ["bad", "Wrong call"], unknown: ["plain", "Not judged"], passed: ["good", "Right to pass"], missed: ["warn", "Missed a winner"]};
+const callTag = k => { const c = CALLS[k] || CALLS.unknown; return `<span class="tag ${c[0]}" style="flex:none">${c[1]}</span>`; };
+// The numbers the weekly review and the second check both saw, shown to the owner next to the suggested lessons.
+function reviewNumbers(st){
+  if (!st || !st.selfReview) return "";
+  const line = (name, big, small, thin) => `<div class="line"><span>${name}</span><span class="row" style="gap:14px;align-items:baseline"><span class="num pct${thin ? " thin" : ""}">${big}</span><span class="soft sm" style="min-width:112px;text-align:right">${small}</span></span></div>`;
+  const box = (title, note, rows) => rows.length ? `<div class="panel" style="gap:0"><h2 class="h2" style="padding-bottom:4px">${title}</h2><span class="soft sm" style="padding-bottom:8px">${note}</span>${rows.join("")}</div>` : "";
+  const pc = (a, b) => b ? Math.round(a / b * 100) + "%" : "", cap1 = x => esc(x[0].toUpperCase() + x.slice(1));
+  const sr = st.selfReview, total = Object.values(sr).reduce((a, x) => a + x.n, 0);
+  const calls = ["right", "lucky", "unlucky", "wrong", "unknown"].filter(k => sr[k]).map(k => line(CALLS[k][1], sr[k].n, pc(sr[k].n, total) + " of " + total + " picks", total < 10));
+  const wf = st.wrongCallFactors || {}, bk = st.whenFactorBackedThePick || {};
+  const factors = Object.keys(wf).sort((a, b) => wf[b].n - wf[a].n).map(k => line(esc(k), wf[k].n, bk[k] ? "of " + bk[k].n + " picks it backed" : "", !bk[k] || bk[k].n < 10));
+  const pr = st.passedByReason || {};
+  const passes = Object.keys(pr).sort((a, b) => pr[b].n - pr[a].n).map(k => line(cap1(k), pc(pr[k].won, pr[k].n), pr[k].won + "/" + pr[k].n + " won, price " + pr[k].avgPrice + "%", pr[k].n < 15));
+  const cb = st.calibration || {};
+  const bands = ["80 or more", "70 to 79", "60 to 69", "50 to 59", "under 50"].filter(k => cb[k]).map(k => line("Chance " + k, pc(cb[k].won, cb[k].n), cb[k].won + "/" + cb[k].n + " won, said " + cb[k].avgChance + "%", cb[k].n < 20));
+  return `<div class="grid two">${box("How the calls came out", "Each finished pick judged on the decision, from shots and goal times. Luck is set apart from bad calls. Only wrong calls can lead to a lesson.", calls)}${box("What had backed the wrong calls", "The factors the research had scored in favour of a pick that turned out to be a wrong call.", factors)}${box("Games we passed on", "How often the bet the engine leaned to would have won, by its reason for passing, next to the average price. Winning less often than the price means the reason is doing its job. Grey means fewer than 15 games.", passes)}${box("Does our chance hold up?", "How often picks won, next to the chance the engine gave them. Grey means fewer than 20 picks.", bands)}</div>`;
+}
 function favTable(){
   const seen = new Set(), t = {}, add = (k, won) => { t[k] = t[k] || [0, 0]; t[k][0]++; if (won) t[k][1]++; };
   DATA.picks.forEach(p => { const fv = p.pm && p.pm.fav, key = p.day + " " + p.match; if (!fv || seen.has(key)) return; seen.add(key); const signs = fv.flags || [];
@@ -908,7 +927,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 28</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 29</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -922,6 +941,7 @@ ${ow.gmsg ? `<span class="tag bad" style="align-self:flex-start;white-space:norm
 <datalist id="lgs">${names.map(n => `<option value="${n}">`).join("")}</datalist>
 <div class="row wrap" style="gap:10px"><button class="btn main" data-ow="runmanual" ${ow.busy ? "disabled" : ""}>Run the research for ${dayLabel(ow.date).toLowerCase() === "today" ? "today" : dayLabel(ow.date)}</button>${ow.fmsg ? `<span class="tag bad">${ow.fmsg}</span>` : ""}</div></div>
 ${learnPanels()}
+${ow.learn && ow.learn.review ? reviewNumbers(ow.learn.review.stats) : ""}
 <div class="grid two"><div class="panel"><h2 class="h2">Results</h2><span class="soft sm">Finished games are checked by themselves twice an hour. This checks now.</span>
 <button class="btn" data-ow="grade" style="align-self:flex-start">Check results now</button>${ow.grade ? `<span class="sm">${ow.grade}</span>` : ""}</div>
 <div class="panel" style="gap:0"><h2 class="h2" style="padding-bottom:8px">Latest runs</h2>${runs.length ? runs.map(p => `<div class="line"><span class="col" style="flex:none;max-width:50%"><b style="font-weight:650">${p.match}</b><span class="soft xs">${dayLabel(p.day)}</span></span>${runTag(p)}</div>`).join("") : `<span class="soft sm">None yet.</span>`}</div></div>`;
@@ -938,7 +958,8 @@ function learnPanels(){
 <div class="panel"><div class="row between wrap"><h2 class="h2">What the record says</h2><button class="more" data-ow="review" style="min-height:0">Review now</button></div>
 ${ow.lmsg ? `<span class="tag warn" style="align-self:flex-start;white-space:normal">${ow.lmsg}</span>` : ""}
 ${rv ? `<span class="xs soft">${new Date(rv.created_at).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}, ${rv.picks_counted} finished picks</span><p class="sm">${esc(rv.summary || "")}</p>` : `<span class="soft sm">Every Monday the engine looks at what won and lost and suggests lessons. Nothing is added to its rules until you approve it.</span>`}
-${sug.map((x, i) => `<div class="line" style="align-items:flex-start"><span class="sm">${esc(x)}</span><button class="btn" data-ow="lesson" data-id="${i}" style="flex:none">Add to the engine</button></div>`).join("")}
+${sug.length ? `<span class="xs soft">A lesson needs two yeses: the second check on the numbers, and yours.</span>` : ""}
+${sug.map((x, i) => { const c = ((rv.stats && rv.stats.checks) || []).find(k => k && k.lesson === x); return `<div class="line" style="align-items:flex-start"><span class="col" style="gap:4px"><span class="sm">${esc(x)}</span><span class="xs soft"><b class="${c && c.ok ? "won" : "lost"}">Second check: ${c ? (c.ok ? "agrees" : "does not agree") : "not run"}.</b> ${esc(c ? c.why : "Press Review now to run it.")}</span></span>${c && c.ok ? `<button class="btn" data-ow="lesson" data-id="${i}" style="flex:none">Add to the engine</button>` : `<span class="tag plain" style="flex:none">Not backed yet</span>`}</div>`; }).join("")}
 ${(L.lessons || []).length ? `<span class="soft sm" style="padding-top:6px">Lessons the engine follows now</span>` + L.lessons.map((x, i) => `<div class="line" style="align-items:flex-start"><span class="sm">${esc(x)}</span><button class="more" data-ow="unlesson" data-id="${i}" style="min-height:0;flex:none">Remove</button></div>`).join("") : ""}</div></div>`;
 }
 async function setLearn(body){ try { ow.learn = await engine(Object.assign({action: "set"}, body)); ow.lmsg = ""; } catch (e) { ow.lmsg = esc(say(e)); } render(); }
