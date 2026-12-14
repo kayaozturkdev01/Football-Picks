@@ -389,15 +389,19 @@ const plainName = t => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").t
 const isBig = p => BIG.test(plainName((p.raw && p.raw.match) || p.match));
 const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /out of form/.test(t) ? "team out of form" : /tired/.test(t) ? "team tired or rotating" : /reason to win/.test(t) ? "little to play for" : /confidence/.test(t) ? "team low on confidence" : /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "not enough information" : /not checked/.test(t) ? "no price found" : "passed"; };
 // A game the engine researched and passed on still has a full card. This turns it into something the page can draw, marked as no bet.
+// An early look made before any bookmaker price is out: shown as the way the research leans, clearly marked, not as a bet.
+const earlyLean = p => p && p.early && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.chance >= 55 && whyNot(p) === "no price found" ? Object.assign({}, p, {pick: p.lean, noprice: true, verdict: null}) : null;
 const passedCard = p => p && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.price != null ? Object.assign({}, p, {pick: p.lean, nobet: whyNot(p)}) : null;
 const starred = p => ready(p) && !p.nobet && !!p.verdict && (p.verdict[0] === "good" || /^fair price$/i.test(p.verdict[1]));
 const star = p => starred(p) ? `<span class="star" title="Recommended" aria-label="Recommended">★</span> ` : "";
-const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>` : (p.early ? `<span class="tag early">Early look</span>` : "") + (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}</span>` : "");
+const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>` : (p.early ? `<span class="tag early">Early look</span>` : "") + (p.noprice ? `<span class="tag plain">No price yet</span>` : "") + (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}</span>` : "");
 function gauge(chance, price){
-  const c = Math.max(2, Math.min(100, chance)), x = Math.max(1, Math.min(99, price));
+  const c = Math.max(2, Math.min(100, chance));
+  if (price == null) return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, no price yet"><div class="track"></div><div class="fill" style="width:${c}%"></div></div>`;
+  const x = Math.max(1, Math.min(99, price));
   return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, price ${cents(price)}"><div class="track"></div><div class="fill" style="width:${c}%"></div><div class="post" style="left:${x}%"></div></div>`;
 }
-const gkey = (chance, price) => `<div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Our chance <b class="num">${Math.round(chance)}%</b></span><span><i class="dot" style="background:var(--price)"></i>Price <b class="num">${cents(price)}</b></span></div>`;
+const gkey = (chance, price) => `<div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Our chance <b class="num">${Math.round(chance)}%</b></span>${price == null ? `<span class="soft">Price not out yet</span>` : `<span><i class="dot" style="background:var(--price)"></i>Price <b class="num">${cents(price)}</b></span>`}</div>`;
 
 /* ----- the score model: goals for each side that reproduce our win, draw and goals numbers ----- */
 const FACT = [1,1,2,6,24,120,720,5040,40320,362880];
@@ -485,15 +489,15 @@ function proof(p){
   return `<span class="why">${lead ? `<span class="lead">${lead}</span>` : ""}${f.length ? `<span class="takes">${f.map(x => `<span class="take" data-k="${["good", "warn", "bad"].includes(x.take[0]) ? x.take[0] : "warn"}"><i></i><span><b>${x.t}</b> ${x.take[1]}</span></span>`).join("")}</span>` : ""}${p.factors ? `<span class="xs soft">18-factor run. ${p.factors.n} of 16 scored factors had information.</span>` : ""}</span>`;
 }
 // An early look is the full research run days ahead, before team news is out. It is replaced by a fresh run once the game is near.
-const earlyNote = () => `<span class="earlynote"><b>Early look.</b> Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
+const earlyNote = p => `<span class="earlynote"><b>Early look.</b> ${p && p.noprice ? "No bookmaker price is out yet, so this is the way the research leans, not a bet. " : ""}Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
 function fixture(p){
   const can = canAdd(p), mine = can && betOf(p.id), on = own.includes(p.id);
   const also = can ? alts(p).filter(a => !a.ours && a.code !== "D" && a.chance >= 55 && a.chance <= 93).slice(0, 2) : [];
   return `<div class="fix" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${p.ko}</span>
 <span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
-<span class="col" style="gap:4px">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}</span>
-<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote() : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
+<span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
+<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote(p) : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -505,7 +509,7 @@ function comingUp(d, picked){
 }
 function passedOn(d){ return DATA.picks.filter(p => p.day === d && p.status === "skipped" && p.lean && !p.pick && leagueOn(p.league)); }
 function noBets(d){
-  const list = passedOn(d).filter(p => !(isBig(p) && passedCard(p))).sort((a, b) => String(a.ko || "").localeCompare(String(b.ko || "")));
+  const list = passedOn(d).filter(p => !earlyLean(p) && !(isBig(p) && passedCard(p))).sort((a, b) => String(a.ko || "").localeCompare(String(b.ko || "")));
   if (!list.length) return "";
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Looked at, no bet</h2><span class="soft sm">${list.length} other game${list.length > 1 ? "s" : ""} the engine researched and passed on, with the reason.</span></div>
@@ -523,7 +527,8 @@ function viewPicks(){
   own = own.filter(id => { const p = legOf(id); return p && p.day === day && !p.result && !started(p) && !betOf(id); });
   const past = day < TODAY, wonN = mine.filter(p => p.result === "Won").length, doneN = mine.filter(p => p.result).length;
   // One list for the day: every pick we show, plus the big clubs' games the engine passed on. Big games first, then the starred picks.
-  const bigPassed = past ? [] : passedOn(day).filter(isBig).map(passedCard).filter(p => p && !overdue(p));
+  const leans = past ? [] : passedOn(day).map(earlyLean).filter(p => p && !overdue(p));
+  const bigPassed = (past ? [] : passedOn(day).filter(p => isBig(p) && !earlyLean(p)).map(passedCard).filter(p => p && !overdue(p))).concat(leans);
   const over = past ? [] : mine.filter(p => p.result), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && overdue(p));
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
   const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
@@ -551,7 +556,7 @@ ${comingUp(day, todays.concat(passedOn(day)))}
 }
 function viewPick(id){
   let p = byId(id); if (!p) return viewPicks();
-  p = passedCard(p) || p;
+  p = earlyLean(p) || passedCard(p) || p;
   if (!ready(p)) return `<a class="back" href="#picks">Back to picks</a><div class="col" style="gap:6px"><h1 class="h1">${p.match || "This game"}</h1><span class="soft">${isBusy(p) ? "Being researched now. It takes a few minutes." : p.status === "skipped" ? "The engine looked at this game and passed on it." : "The research did not finish."}</span></div>${ownerKey() && !isBusy(p) ? `<div class="panel" style="align-items:flex-start;max-width:640px">${p.error ? `<span class="tag bad" style="white-space:normal">${p.error}</span>` : ""}<a class="btn" href="#owner">Open owner tools</a></div>` : ""}`;
   const calls = load("fp_calls", {}), mine = calls[id], bets = load("fp_bets", {}), m = model(p), [home, away] = teams(p);
   const tabs = [];
@@ -583,8 +588,8 @@ ${p.early && !p.result ? `<div class="panel earlybox" style="gap:4px"><span clas
 ${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the early look</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the early pick" : "The early look said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
 ${lead}
 ${p.pm && p.pm.note ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span class="soft">${esc(p.pm.note)}</span></div>` : ""}
-<div class="panel">${gauge(p.chance, p.price)}${gkey(p.chance, p.price)}
-<div class="row between wrap"><b style="font-weight:650">${inWords(p.chance)}</b><span class="soft sm">${p.chance - p.price > 0 ? "Our chance is " + (p.chance - p.price) + " above the price" : p.chance === p.price ? "Our chance matches the price" : "The price is " + (p.price - p.chance) + " above our chance"}</span></div>
+<div class="panel">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}
+<div class="row between wrap"><b style="font-weight:650">${inWords(p.chance)}</b><span class="soft sm">${p.noprice ? "No bookmaker price to compare with yet" : p.chance - p.price > 0 ? "Our chance is " + (p.chance - p.price) + " above the price" : p.chance === p.price ? "Our chance matches the price" : "The price is " + (p.price - p.chance) + " above our chance"}</span></div>
 ${p.level === "long" ? `<span class="soft sm">Pays about ${pays(p.price)} if it wins</span>` : ""}</div>
 ${p.result && !betOf(id) ? "" : betBox([id], "this bet")}
 <div class="row wrap" style="gap:8px"${ownerKey() ? "" : " hidden"}><button class="btn" data-call="agree" data-id="${id}" aria-pressed="${mine === "agree"}">I agree</button><button class="btn" data-call="disagree" data-id="${id}" aria-pressed="${mine === "disagree"}">I disagree</button>${ownerKey() ? `<a class="btn" href="#ask" data-askpick="${id}">Ask the AI about this</a>` : ""}</div>
@@ -890,7 +895,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 25</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 26</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
