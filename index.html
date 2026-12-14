@@ -118,6 +118,7 @@ a{color:inherit}
 .rrow .cnt{text-align:right;white-space:nowrap}
 .rrow.sum{grid-template-columns:190px 1fr 56px 76px}
 .rrow .lab{color:var(--soft);line-height:1.3}
+.ainote{border-style:dashed}
 .livedot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:1px}
 .livebox[data-k="warn"]{background:var(--price-soft)}.livebox[data-k="bad"]{background:var(--bad-soft)}.livebox[data-k="plain"]{background:var(--paper);border:1px solid var(--rule)}
 .rhead{font-size:13px;font-weight:650;padding-top:10px}
@@ -638,6 +639,7 @@ async function loadLive(){
     // Do not redraw while someone is typing a stake or an offer.
     const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
     if (changed && !typing && /^(bets|pick-)/.test(location.hash.slice(1))) render();
+    if (location.hash === "#bets") aiSweep();
   } catch (e) { /* offline: the page keeps its last numbers */ }
 }
 function liveWatch(){ const need = liveIds().length > 0; if (need && !liveT) { loadLive(); liveT = setInterval(loadLive, 45000); } else if (!need && liveT) { clearInterval(liveT); liveT = null; } }
@@ -682,6 +684,29 @@ function liveAdvice(b){
   if (now >= Math.min(25, pre * 0.5)) return ["warn", "Under pressure", "The chance has dropped from " + Math.round(pre) + "% to " + Math.round(now) + "%." + (take ? " If you want out, take " + take + " or more. Less than that gives money away." : "")];
   return ["bad", "Unlikely now", "The chance is down to " + (now < 10 ? now.toFixed(1) : Math.round(now)) + "%." + (b.worth != null ? " A fair cash-out is only about " + money(b.worth) + ". Take an offer near that if you want something back." : "")];
 }
+// The AI's view of a bet in play, for the owner only (each ask costs a few cents of AI credit, so visitors do not get it).
+// It is asked when the page first shows a live bet and again whenever the score, a red card, half-time or full time changes it.
+let aiNotes = {};
+const aiOn = () => !!ownerKey() && load("fp_ai_live", true) !== false;
+const liveSig = b => b.live.map(x => x.L ? [x.L.h, x.L.a, x.L.phase === "HT" ? "HT" : "", ((x.L.reds && x.L.reds.H) || 0) + ((x.L.reds && x.L.reds.A) || 0), x.L.ft ? "FT" : ""].join("") : "-").join("|");
+async function aiLive(b, force){
+  if (!ownerKey() || !b || !b.hasLive) return; const n = aiNotes[b.k] || (aiNotes[b.k] = {});
+  if (n.busy || (!force && (n.sig === liveSig(b) || Date.now() - (n.at || 0) < 240000))) return;
+  n.busy = true; n.sig = liveSig(b); n.err = "";
+  const lines = b.legs.map((p, i) => p.pick + " in " + legBase(p).match + ": " + (p.result ? p.result : b.live[i].L ? liveNote(p, b.live[i].L) + (b.live[i].now != null ? " Chance now " + Math.round(b.live[i].now) + "%." : "") : "not started, chance " + Math.round(p.chance) + "%."));
+  const q = "I have this bet in play" + (b.stake ? ", stake " + money(b.stake) + ", it pays " + money(b.pays) : "") + ". " + lines.join(" ") + " The site puts the whole bet at " + Math.round(b.chance * 100) + "% now, from " + Math.round(b.pre * 100) + "% before kick-off" + (b.worth != null ? ", worth about " + money(b.worth) + " now" : "") + ". Search for what is happening in the game right now: who is on top, injuries, substitutions, red cards. Then in three short sentences: how is it going, and should I stay in, or cash out if I am offered a fair price? Never tell me to add to the bet.";
+  const typing = () => { const el = document.activeElement; return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"); };
+  if (!typing() && location.hash === "#bets") render();
+  try { const r = await engine({action: "ask", question: q.slice(0, 990), pick: legBase(b.legs[0]).id}); n.text = String(r.answer || ""); } catch (e) { n.err = say(e); }
+  n.busy = false; n.at = Date.now(); if (!typing() && location.hash === "#bets") render();
+}
+// A bet that is already decided is not worth asking about.
+function aiSweep(force){ if (!aiOn() && !force) return; Object.keys(load("fp_bets", {})).map(betState).filter(b => b && b.playing && b.hasLive && b.chance > 0.005 && b.chance < 0.995).forEach(b => aiLive(b, false)); }
+function aiBox(b){
+  if (!ownerKey() || !b.playing || !b.hasLive) return ""; const n = aiNotes[b.k] || {};
+  const body = n.busy ? "Looking at this game now." : n.err ? esc(n.err) : n.text ? esc(n.text) : aiOn() ? "The AI's view appears here in a moment." : "Switched off. Press Ask now for a one-off view.";
+  return `<div class="panel ainote" style="gap:6px"><div class="row between"><b class="sm">AI view${n.at && !n.busy ? ` <span class="soft" style="font-weight:500">at ${new Date(n.at).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})}</span>` : ""}</b><button class="more" data-ailive="${b.k}" style="min-height:0"${n.busy ? " disabled" : ""}>Ask now</button></div><span class="sm soft">${body}</span></div>`;
+}
 function betState(k){
   const v = betOf(k); if (!v) return null;
   const ids = v.ids || [k], legs = ids.map(legOf).filter(p => p && (p.isAlt || ready(p))); if (!legs.length || legs.length !== ids.length) return null;
@@ -709,10 +734,10 @@ function betCard(b){
   const livebox = adv ? `<div class="answer livebox" data-k="${adv[0]}" style="padding:14px;gap:6px"><b>${adv[1]}</b><span class="sm">${adv[2]}</span>
 ${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4px"><span class="sm">Worth about <b class="num">${money(b.worth)}</b> now</span><label class="row" style="gap:8px"><span class="sm">Offer you see</span><input class="inp px" inputmode="decimal" aria-label="The cash-out offer you are being shown" data-offer="${b.k}" value="${offers[b.k] || ""}" style="width:92px"></label></div>` : ""}</div>` : "";
   const paid = b.stake ? `<span class="soft sm">Stake ${money(b.stake)} at ${cents(b.price)}</span>` : "";
-  const value = !b.stake ? (livebox || "") + `<span class="soft sm">Add your stake to see what it pays${adv ? " and what it is worth now" : ""}.</span>`
+  const value = !b.stake ? (livebox ? livebox + aiBox(b) : "") + `<span class="soft sm">Add your stake to see what it pays${adv ? " and what it is worth now" : ""}.</span>`
     : b.won ? `<div class="row between">${paid}<span class="won num">+${money(b.pays - b.stake)}</span></div>`
     : b.lost ? `<div class="row between">${paid}<span class="lost num">-${money(b.stake)}</span></div>`
-    : `<div class="row between">${paid}<span class="num">Pays ${money(b.pays)}</span></div>` + (b.playing ? (livebox || `<span class="soft sm">${b.live.some(x => x.L) ? "No live value: this bet was settled at 90 minutes and the result will follow." : "In play. There is no live score for this game yet, so there is no live value."}</span>`)
+    : `<div class="row between">${paid}<span class="num">Pays ${money(b.pays)}</span></div>` + (b.playing ? (livebox ? livebox + aiBox(b) : "") || (`<span class="soft sm">${b.live.some(x => x.L) ? "No live value: this bet was settled at 90 minutes and the result will follow." : "In play. There is no live score for this game yet, so there is no live value."}</span>`)
       : `<div class="answer" style="padding:14px;gap:4px"><b>Worth about ${money(b.worth)} now</b><span class="sm">Cash out only if your app offers more than that. If it offers less, stay in.</span></div>`);
   return `<div class="panel"><div class="row between"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b>${tag}</div><div class="col" style="gap:0">${legs}</div>${value}
 ${betForm === b.k ? betBox(b.ids, "") + `<button class="more" data-betdel="${b.k}" style="min-height:0">Remove this bet</button>` : `<button class="more" data-betform="${b.k}" style="min-height:0">Change or remove</button>`}</div>`;
@@ -728,6 +753,7 @@ function viewBets(){
   return `${head}
 ${st.length ? `<div class="big3">${[["Staked", money(staked), ""], ["Returned", money(returned), ""], [net > 0 ? "Up" : net < 0 ? "Down" : "Even", money(Math.abs(net)), net > 0 ? "won" : net < 0 ? "lost" : ""]].map(([a, v, c]) => `<div class="panel" style="gap:4px"><span class="soft sm">${a}</span><span class="h2 num ${c}">${v}</span></div>`).join("")}</div>` : ""}
 ${heavy ? `<div class="panel" style="border-color:var(--price);gap:4px"><b style="font-weight:650">${legOf(top).pick} is in ${counts[top]} of your ${open.length} open bets</b><span class="soft sm">If it loses, all ${counts[top]} of them lose.</span></div>` : ""}
+${ownerKey() && open.some(b => b.playing) ? `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">AI view on bets in play: ${aiOn() ? "on" : "off"}</b><span class="xs soft">Owner only. While this page is open, the AI looks at each live bet when the score changes, with a web search. Each look costs a few cents of AI credit.</span></span><button class="btn" data-aitoggle="1" style="flex:none">${aiOn() ? "Turn off" : "Turn on"}</button></div>` : ""}
 ${open.length ? `<div class="col" style="gap:10px"><h2 class="h2">Open (${open.length})</h2><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
 ${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
 <span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
@@ -1024,7 +1050,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 31</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 32</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1130,7 +1156,9 @@ function render(){
 const ownBy = {};
 document.addEventListener("click", e => {
   const card = e.target.closest("[data-go]"); if (card && !e.target.closest("a,button,input,label")) { location.hash = "#" + card.dataset.go; return; }
-  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span]"); if (!t) return;
+  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
+  if (t.dataset.ailive) { aiLive(betState(t.dataset.ailive), true); return; }
+  if (t.dataset.aitoggle) { save("fp_ai_live", !aiOn()); render(); if (aiOn()) aiSweep(); return; }
   if (t.dataset.span) { recSpan = t.dataset.span; render(); return; }
   if (t.dataset.odds) { save("fp_odds", t.dataset.odds); render(); return; }
   if (t.dataset.slip) {
