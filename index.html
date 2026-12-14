@@ -745,24 +745,27 @@ let recSpan = "all";
 const priceOf = x => x.legs ? x.legs.reduce((a, p) => a * p.price / 100, 1) * 100 : x.price;
 const needOf = l => l.length ? l.reduce((a, x) => a + priceOf(x), 0) / l.length : 0;
 const runPost = (won, need, label, small) => `<div class="gauge" role="img" aria-label="${label}: ${Math.round(won)} in 100 won, ${Math.round(need)} in 100 needed to break even"${small ? ` style="height:22px;margin-top:-4px"` : ""}><div class="track"></div><div class="fill" style="width:${won > 0 ? Math.max(2, Math.min(100, won)) : 0}%"></div><div class="post" style="left:${Math.max(1, Math.min(99, need))}%${small ? ";height:16px;top:8px" : ""}"></div></div>`;
-function recBlock(title, l, none){
-  const n = l.length, need = needOf(l), stakes = l.reduce((a, x) => a + (x.result === "Won" ? (100 - priceOf(x)) / priceOf(x) : -1), 0);
+// core = the headline counts Low risk and Balanced only; Risky and Long shot keep their own lines below, and the all-levels count is shown too.
+function recBlock(title, l, none, core){
+  const n = l.length, m = core ? l.filter(p => p.level === "low" || p.level === "bal") : l, h = core && m.length ? m : l, split = core && m.length > 0;
+  const need = needOf(h), stakes = h.reduce((a, x) => a + (x.result === "Won" ? (100 - priceOf(x)) / priceOf(x) : -1), 0);
   const row = ([k, name]) => { const x = l.filter(p => p.level === k);
     return `<div class="rrow">${chip(k)}${x.length ? runPost(share(x), needOf(x), name, true) + `<span class="num pct${x.length < 10 ? " thin" : ""}">${share(x)}%</span><span class="soft sm cnt">${wonN(x)}/${x.length} won</span>` : `<span></span><span></span><span class="soft sm cnt">None yet</span>`}</div>`; };
-  return `<div class="panel"><div class="row between" style="align-items:baseline"><h2 class="h2">${title}</h2>${n ? `<span class="soft sm">${wonN(l)}/${n} won</span>` : ""}</div>
-${n ? `<div class="row" style="gap:10px;align-items:baseline"><span class="num big${n < 10 ? " thin" : ""}">${share(l)}%</span><span class="soft">won</span></div>
-${runPost(share(l), need, title)}
-<div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Won <b class="num">${share(l)}%</b></span><span><i class="dot" style="background:var(--price)"></i>Needed to break even <b class="num">${Math.round(need)}%</b></span></div>
+  return `<div class="panel"><div class="row between" style="align-items:baseline"><h2 class="h2">${title}</h2>${n ? `<span class="soft sm">${wonN(h)}/${h.length} won</span>` : ""}</div>
+${n ? `${split ? `<span class="soft sm" style="margin-top:-6px">Low risk and Balanced picks</span>` : ""}<div class="row" style="gap:10px;align-items:baseline"><span class="num big${h.length < 10 ? " thin" : ""}">${share(h)}%</span><span class="soft">won</span></div>
+${runPost(share(h), need, title)}
+<div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Won <b class="num">${share(h)}%</b></span><span><i class="dot" style="background:var(--price)"></i>Needed to break even <b class="num">${Math.round(need)}%</b></span></div>
 <div class="row between" style="padding-top:4px"><span class="soft sm">The same stake on every bet</span><span class="num ${stakes >= 0 ? "won" : "lost"}">${stakes >= 0 ? "Up" : "Down"} ${Math.abs(stakes).toFixed(1)} stakes</span></div>
+${split && n > h.length ? `<div class="row between"><span class="soft sm">All four levels together</span><span class="soft sm num">${wonN(l)}/${n} won, ${share(l)}%</span></div>` : ""}
 <div class="col" style="gap:0">${LEVELS.map(row).join("")}</div>` : `<span class="soft">${none || "None finished yet"}</span>`}</div>`;
 }
 function viewRecord(){
   const today = recSpan === "today", keep = x => !today || x.day === TODAY, S = recItems(false).filter(keep), C = recItems(true).filter(keep), yd = daysBack(1);
   const first = DATA.picks.filter(p => p.result && ready(p)).map(p => p.day).sort()[0], had = d => DATA.picks.some(p => p.day === d && p.result && ready(p)), listDay = had(TODAY) ? TODAY : had(yd) ? yd : "";
   const leftS = DATA.picks.filter(p => p.day === TODAY && ready(p) && !p.result).length;
-  return `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">${today ? "today, " + longDay(TODAY) : "since launch" + (first ? " on " + toDate(first).toLocaleDateString("en-GB", {day:"numeric", month:"long"}) : "")}</span></h1><span class="soft">Every pick we showed is counted, won or lost. Singles and combos are counted apart.</span></div>
+  return `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">${today ? "today, " + longDay(TODAY) : "since launch" + (first ? " on " + toDate(first).toLocaleDateString("en-GB", {day:"numeric", month:"long"}) : "")}</span></h1><span class="soft">Every pick we showed is counted, won or lost. The big singles number is Low risk and Balanced picks. Risky and Long shot picks are on their own lines below it.</span></div>
 <div class="seg" role="tablist"><button class="day" role="tab" data-span="all" aria-pressed="${!today}">Since launch</button><button class="day" role="tab" data-span="today" aria-pressed="${today}">Today only</button></div>
-<div class="grid two">${recBlock("Singles", S, today ? (leftS ? "No single has finished today yet. " + leftS + " still to play." : "No singles today") : "")}${recBlock("Combos", C, TODAY < COMBO_FROM ? "Counting starts on " + longDay(COMBO_FROM) + "." : today ? "No combo has finished today yet" : "")}</div>
+<div class="grid two">${recBlock("Singles", S, today ? (leftS ? "No single has finished today yet. " + leftS + " still to play." : "No singles today") : "", true)}${recBlock("Combos", C, TODAY < COMBO_FROM ? "Counting starts on " + longDay(COMBO_FROM) + "." : today ? "No combo has finished today yet" : "")}</div>
 <p class="xs soft" style="max-width:820px">How to read it. The green run is the share that won. The amber post is the average bookmaker price of those bets, which is the share that has to win to break even. Green past the post means the bets beat their prices. A figure in grey rests on fewer than 10 results, too few to judge. Combos are counted from ${longDay(COMBO_FROM)} and are rebuilt from each day's full list of picks.</p>
 ${listDay ? `<h2 class="h2" style="padding-top:6px">${listDay === TODAY ? "Today" : "Yesterday"}, one by one</h2>` + dayResults(listDay, "all", true) + comboResults(listDay) : ""}
 <a class="quiet" href="#history">Past 7 days</a>`;
@@ -772,7 +775,7 @@ function viewHistory(combos){
   return `<a class="back" href="#record">Back to the record</a>
 <div class="col" style="gap:4px"><h1 class="h1">Past 7 days</h1><span class="soft">${combos ? "Each day's ready-made combos, built from that day's full list of picks." : "Every pick we showed, won or lost."}</span></div>
 ${recTabs(combos, "history")}
-<div class="grid two">${recBlock(combos ? "Combos" : "Singles", all)}
+<div class="grid two">${recBlock(combos ? "Combos" : "Singles", all, "", !combos)}
 <div class="panel" style="gap:0"><span class="soft sm" style="padding-bottom:6px">Day by day</span>${days.map(d => { const l = all.filter(p => p.day === d); return `<div class="line"><span style="min-width:64px;font-weight:650">${dayLabel(d)}</span><span class="meter" style="flex:1">${l.length ? `<i style="width:${share(l)}%"></i>` : ""}</span><span class="${l.length ? "num" : "soft sm"}" style="min-width:76px;text-align:right">${l.length ? wonN(l) + " of " + l.length : "None"}</span></div>`; }).join("")}</div></div>
 ${days.map(d => combos ? comboResults(d) : (all.some(p => p.day === d) ? dayResults(d, "all") : "")).join("")}
 ${ownerKey() && !combos ? recordOwner() : ""}`;
@@ -895,7 +898,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 26</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 27</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
