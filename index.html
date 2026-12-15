@@ -307,8 +307,8 @@ const DATA = {
 const SB = {url:"https://gdxamgkhnnrxnksksqil.supabase.co", key:"sb_publishable_ggFu9omxaU7fVr6eCpaSWw_hblLzN_p"};
 const EMBED = Object.fromEntries(DATA.picks.map(p => [p.id, p]));
 const LEVELS = [["low","Low risk"],["bal","Balanced"],["risky","Risky"],["long","Long shot"]];
-const FACTORS = ["Current form","Injuries and availability","Rotation and rest","Motivation","Goal patterns","Game-state behaviour","Competitive mismatch","Quality of football","Mentality","Managers","Head-to-head","Stadium, weather, pitch","Style and tactics","Set pieces","Key players","Referee"];
-const RULES = {A:"Quality over form",B:"Changed team",C:"Rotation risk",D:"New manager",E:"Nothing to play for",F:"Stale head-to-head",H:"League strength"};
+const FACTORS = ["Current form","Injuries and availability","Rotation and rest","Motivation","Goal patterns","Game-state behaviour","Competitive mismatch","Quality of football","Mentality","Managers","Head-to-head","Home crowd, weather, pitch","Style and tactics","Set pieces","Key players","Referee"];
+const RULES = {A:"Quality over form",B:"Changed team",C:"Rotation risk",D:"New manager",E:"Nothing to play for",F:"Stale head-to-head",G:"Big night at a hostile ground",H:"League strength"};
 const CHECKS = ["Injuries and suspensions","Expected line-ups","Recent form","Goals for and against","League table","Next fixtures","Price against bookmakers","Price against other models","Head to head","Shot and chance data","Referee and weather"];
 const mem = {};
 function load(k, d){ try { const v = localStorage.getItem(k); return v === null ? (k in mem ? mem[k] : d) : JSON.parse(v); } catch(e){ return k in mem ? mem[k] : d; } }
@@ -1074,7 +1074,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 35</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 36</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
