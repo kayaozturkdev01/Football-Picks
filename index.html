@@ -86,7 +86,9 @@ a{color:inherit}
 .list{display:flex;flex-direction:column;gap:10px}
 .more{align-self:flex-start;min-height:44px;padding:0 2px;border:0;background:transparent;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 /* pick page */
-.back{align-self:flex-start;padding:8px 0;font-weight:650;font-size:15px;text-decoration:none}
+.back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:8px 0;font-weight:650;font-size:15px;text-decoration:none}
+.back::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4 3 9l5 5M3.5 9H15'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4 3 9l5 5M3.5 9H15'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .15s}
+.back:hover::before{transform:translateX(-3px)}
 .answer{display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:14px;background:var(--pitch-soft);color:var(--ink)}
 .answer p{font-size:17px;line-height:1.45;font-weight:550}
 .panel{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
@@ -1142,7 +1144,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 40</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 41</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
