@@ -307,8 +307,8 @@ const DATA = {
 const SB = {url:"https://gdxamgkhnnrxnksksqil.supabase.co", key:"sb_publishable_ggFu9omxaU7fVr6eCpaSWw_hblLzN_p"};
 const EMBED = Object.fromEntries(DATA.picks.map(p => [p.id, p]));
 const LEVELS = [["low","Low risk"],["bal","Balanced"],["risky","Risky"],["long","Long shot"]];
-const FACTORS = ["Current form","Injuries and availability","Rotation and rest","Motivation","Goal patterns","Game-state behaviour","Competitive mismatch","Quality of football","Mentality","Managers","Head-to-head","Home crowd, weather, pitch","Style and tactics","Set pieces","Key players","Referee"];
-const RULES = {A:"Quality over form",B:"Changed team",C:"Rotation risk",D:"New manager",E:"Nothing to play for",F:"Stale head-to-head",G:"Big night at a hostile ground",H:"League strength"};
+const FACTORS = ["Current form","Injuries and availability","Rotation and squad depth","Motivation","Goal patterns","Game-state behaviour","Competitive mismatch","Quality of football","Mentality","Managers","Head-to-head","Home crowd, weather, pitch","Style and tactics","Set pieces","Key players","Referee"];
+const RULES = {A:"Quality over form",B:"Changed team",C:"Rotation risk",D:"New manager",E:"Nothing to play for",F:"Stale head-to-head",G:"Big night at a hostile ground",H:"League strength",I:"Stronger side resting, thin squad"};
 const CHECKS = ["Injuries and suspensions","Expected line-ups","Recent form","Goals for and against","League table","Next fixtures","Price against bookmakers","Price against other models","Head to head","Shot and chance data","Referee and weather"];
 const mem = {};
 function load(k, d){ try { const v = localStorage.getItem(k); return v === null ? (k in mem ? mem[k] : d) : JSON.parse(v); } catch(e){ return k in mem ? mem[k] : d; } }
@@ -408,7 +408,7 @@ function badges(p){ const [h, a] = teams(p); return `<span class="row" style="ga
 const BIG = /\b(real madrid|barcelona|atletico madrid|bayern|dortmund|leverkusen|paris saint germain|psg|marseille|manchester city|manchester united|liverpool|arsenal|chelsea|tottenham|newcastle|juventus|inter|internazionale|milan|napoli|roma|galatasaray|fenerbahce|besiktas|ajax|psv|feyenoord|benfica|porto|sporting cp|sporting lisbon|celtic|rangers)\b/;
 const plainName = t => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ı/g, "i").replace(/[^a-z0-9 ]/g, " ").replace(/\b(fc|cf|ac|sc|de)\b/g, " ").replace(/\s+/g, " ").trim();
 const isBig = p => BIG.test(plainName((p.raw && p.raw.match) || p.match));
-const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /out of form/.test(t) ? "team out of form" : /tired/.test(t) ? "team tired or rotating" : /reason to win/.test(t) ? "little to play for" : /confidence/.test(t) ? "team low on confidence" : /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "not enough information" : /not checked/.test(t) ? "no price found" : "passed"; };
+const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /resting/.test(t) ? "stronger side resting players" : /out of form/.test(t) ? "team out of form" : /tired/.test(t) ? "team tired or rotating" : /reason to win/.test(t) ? "little to play for" : /confidence/.test(t) ? "team low on confidence" : /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "not enough information" : /not checked/.test(t) ? "no price found" : "passed"; };
 // A game the engine researched and passed on still has a full card. This turns it into something the page can draw, marked as no bet.
 // An early look made before any bookmaker price is out: shown as the way the research leans, clearly marked, not as a bet.
 const earlyLean = p => p && p.early && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.chance >= 55 && whyNot(p) === "no price found" ? Object.assign({}, p, {pick: p.lean, noprice: true, verdict: null}) : null;
@@ -629,7 +629,7 @@ const koAt = p => { const t = Date.parse(p.day + "T" + (/^\d\d:\d\d$/.test(p.ko 
 const started = p => !p.result && koAt(p) <= Date.now(), overdue = p => koAt(p) + 135 * 60000 < Date.now();
 // ---------- live tracker ----------
 // The engine writes the score, minute and red cards of games in play into the games store about once a minute. My bets reads them here.
-let LIVE = {}, liveT = null, offers = {};
+let LIVE = {}, PRESS = {}, liveT = null, offers = {};
 const legBase = p => p.isAlt ? byId(p.base) : p;
 const legCode = p => p.isAlt ? String(p.id).split("~")[2] : "";
 const legWins = p => p.isAlt ? ((i, j) => altWins(legCode(p), i, j)) : ((i, j) => winsBet(p, i, j));
@@ -641,8 +641,8 @@ function liveIds(){
 async function loadLive(){
   const ids = liveIds(); if (!ids.length) return;
   try {
-    const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,live&id=in.(" + ids.join(",") + ")", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
-    let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } });
+    const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,live,press&id=in.(" + ids.join(",") + ")", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
+    let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } if (x.press && JSON.stringify(PRESS[x.id]) !== JSON.stringify(x.press)) { PRESS[x.id] = x.press; changed = true; } });
     // Do not redraw while someone is typing a stake or an offer.
     const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
     if (changed && !typing && /^(bets|pick-)/.test(location.hash.slice(1))) render();
@@ -674,6 +674,38 @@ function liveNote(p, L){
   if (rH) t += " " + home + " down to " + (11 - rH) + " men."; if (rA) t += " " + away + " down to " + (11 - rA) + " men.";
   return t;
 }
+// ---------- warning signs for a bet in play ----------
+// What the side that can hurt the bet has done in the last ten minutes or so, from the feed's running counts of shots, shots inside the box,
+// shots on target, dangerous attacks and corners. It is shown for information and kept on record. It does not change the chance.
+const pressOf = p => { const b = legBase(p), P = b && PRESS[b.fixture]; return P && P.last && P.at && Date.now() - new Date(P.at).getTime() < 4 * 60000 ? P : null; };
+const pressLevel = s => (s.box >= 3 || s.on >= 3 || s.sh >= 5 || (s.wo >= 1 && s.sh >= 2)) ? 2 : (s.box >= 2 || s.on >= 2 || s.sh >= 3 || s.co >= 3 || s.da >= 15) ? 1 : 0;
+const pressSum = (a, b) => { const o = {}; ["sh", "on", "box", "da", "co", "wo"].forEach(k => { o[k] = (a[k] || 0) + (b[k] || 0); }); return o; };
+const pressWords = s => { const inner = [s.box > 0 ? s.box + " inside the box" : "", s.on > 0 ? s.on + " on target" : ""].filter(Boolean).join(", "), out = [];
+  if (s.sh > 0) out.push(s.sh + " shot" + (s.sh === 1 ? "" : "s") + (inner ? " (" + inner + ")" : "")); if (s.wo > 0) out.push("hit the woodwork" + (s.wo > 1 ? " " + s.wo + " times" : ""));
+  if (s.co > 0) out.push(s.co + " corner" + (s.co === 1 ? "" : "s")); if (!out.length && s.da > 0) out.push(s.da + " dangerous attacks"); return out.join(", "); };
+function signFor(p, L){
+  const P = pressOf(p); if (!P || !L || L.ft || L.phase === "ET" || L.phase === "HT") return null;
+  const b = legBase(p), [home, away] = teams(b), code = legCode(p), kind = p.isAlt ? code[0] : b.side, wins = legWins(p), tail = " in the last " + (P.win || 10) + " minutes";
+  const H = pressSum(P.last.H || {}, {}), A = pressSum(P.last.A || {}, {}), both = pressSum(H, A);
+  if (kind === "H" || kind === "A") {
+    // The other side matters when a goal from it would leave the bet not winning. With a cushion of goals it does not.
+    const opp = kind === "H" ? A : H, name = kind === "H" ? away : home, hurts = kind === "H" ? !wins(L.h, L.a + 1) : !wins(L.h + 1, L.a), lvl = hurts ? pressLevel(opp) : 0;
+    return {lvl, text: lvl ? name + ": " + pressWords(opp) + tail + "." : hurts ? "Nothing building against this bet" + tail + "." : "A goal against would not lose this bet as it stands."};
+  }
+  if (kind === "O") {
+    if (wins(L.h, L.a)) return null;
+    const quiet = both.sh <= 1, level = L.h === L.a, lvl = quiet && level && L.min >= 60 ? 2 : (quiet && L.min >= 55) || (level && L.min >= 70) ? 1 : 0;
+    const said = (both.sh ? both.sh + " shot" + (both.sh === 1 ? "" : "s") : "No shots") + " between the two sides" + tail + ".";
+    return {lvl, text: (quiet && lvl ? "Gone quiet. " : "") + said + (level && L.min >= 60 && lvl ? " Scores level late on, when games see slightly fewer goals." : "")};
+  }
+  if (kind === "U") {
+    if (!wins(L.h, L.a)) return null;
+    const lvl = pressLevel(both);
+    return {lvl, text: lvl ? "Both sides: " + pressWords(both) + tail + "." : "Few chances" + tail + "."};
+  }
+  return null;
+}
+const signTag = sg => sg ? `<span class="sm sign" style="display:block;padding-top:4px"><span class="tag ${["plain", "warn", "bad"][sg.lvl]}" style="padding:2px 8px;font-size:12px;margin-right:6px">${["Calm", "Watch", "Warning"][sg.lvl]}</span>${sg.text}</span>` : "";
 // What to do with a bet in play. The number to act on is what the bet is worth now: what it pays, times the chance it wins from here.
 function liveAdvice(b){
   const now = b.chance * 100, pre = b.pre * 100, off = offers[b.k], take = b.worth != null ? money(Math.floor(b.worth * 0.95 * 100) / 100) : "";
@@ -736,7 +768,7 @@ function betBox(ids, label){
 function betCard(b){
   const tag = b.won ? `<span class="tag good">Won</span>` : b.lost ? `<span class="tag bad">Lost</span>` : b.playing ? `<span class="tag warn">In play</span>` : `<span class="tag plain">Not started</span>`;
   const legs = b.legs.map((p, i) => { const lv = b.live[i], on = lv.L && !p.result, begun = !p.result && koAt(legBase(p)) <= Date.now();
-    return `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${on ? `<i class="livedot" aria-hidden="true"></i>` + liveNote(p, lv.L) : (p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match) + ", " + dayLabel(p.day) + " " + (p.ko || "") + (begun ? ". No live score for this game yet." : "")}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : on && lv.now != null ? `<b class="num" style="color:var(--ink)">${lv.now >= 99.5 ? "100" : lv.now < 10 && lv.now > 0 ? lv.now.toFixed(1) : Math.round(lv.now)}%</b> now` : Math.round(p.chance) + "%"}</span></a>`; }).join("");
+    return `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${on ? `<i class="livedot" aria-hidden="true"></i>` + liveNote(p, lv.L) + signTag(signFor(p, lv.L)) : (p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match) + ", " + dayLabel(p.day) + " " + (p.ko || "") + (begun ? ". No live score for this game yet." : "")}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : on && lv.now != null ? `<b class="num" style="color:var(--ink)">${lv.now >= 99.5 ? "100" : lv.now < 10 && lv.now > 0 ? lv.now.toFixed(1) : Math.round(lv.now)}%</b> now` : Math.round(p.chance) + "%"}</span></a>`; }).join("");
   const adv = b.playing && b.hasLive ? liveAdvice(b) : null;
   const livebox = adv ? `<div class="answer livebox" data-k="${adv[0]}" style="padding:14px;gap:6px"><b>${adv[1]}</b><span class="sm">${adv[2]}</span>
 ${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4px"><span class="sm">Worth about <b class="num">${money(b.worth)}</b> now</span><label class="row" style="gap:8px"><span class="sm">Offer you see</span><input class="inp px" inputmode="decimal" aria-label="The cash-out offer you are being shown" data-offer="${b.k}" value="${offers[b.k] || ""}" style="width:92px"></label></div>` : ""}</div>` : "";
@@ -763,7 +795,7 @@ ${heavy ? `<div class="panel" style="border-color:var(--price);gap:4px"><b style
 ${ownerKey() && open.some(b => b.playing) ? `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">AI view on bets in play: ${aiOn() ? "on" : "off"}</b><span class="xs soft">Owner only. While this page is open, the AI looks at each live bet when the score changes, with a web search. Each look costs a few cents of AI credit.</span></span><button class="btn" data-aitoggle="1" style="flex:none">${aiOn() ? "Turn off" : "Turn on"}</button></div>` : ""}
 ${open.length ? `<div class="col" style="gap:10px"><h2 class="h2">Open (${open.length})</h2><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
 ${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
-<span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
+<span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Calm, Watch and Warning come from shots and corners in the last ten minutes: they are shown for information and do not change the numbers yet. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
 }
 function slip(){
   const legs = own.map(legOf).filter(Boolean), n = legs.length; if (!n) return "";
@@ -1074,7 +1106,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 36</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 37</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
