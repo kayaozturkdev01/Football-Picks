@@ -92,6 +92,24 @@ a{color:inherit}
 .panel{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
 .seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
 .seg .day{flex:none;min-width:0;padding:0 14px}
+.ptabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ptab{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:62px;padding:10px 14px;border-radius:12px;border:1px solid var(--edge);background:var(--sheet);text-align:left}
+.ptab b{font-size:15px;font-weight:650;line-height:1.25}
+.ptab span{font-size:12.5px;line-height:1.3;color:var(--soft)}
+.ptab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.ptab[aria-selected="true"] span{color:inherit;opacity:.8}
+.ob{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-top:1px solid var(--rule)}
+.ob.obhead{border-top:0;padding-top:0}
+.ob.obhead .obnums{display:none}
+.ob.ours{margin:0 -18px;padding-left:18px;padding-right:18px;box-shadow:inset 4px 0 0 var(--pitch)}
+.tag.ourpick{background:var(--pitch);color:var(--paper)}
+.obname{gap:2px;min-width:0}
+.obnums{display:grid;grid-template-columns:56px 1fr;align-items:center;gap:10px}
+.obnums.can{grid-template-columns:56px 1fr 92px}
+.obnums .chip{justify-self:start}
+.obprice{display:none}
+.obnums .add{justify-self:end}
+.obpct{font-size:18px}
 .kind{display:flex;gap:26px;border-bottom:1px solid var(--rule)}
 .kind a{padding:6px 0 12px;margin-bottom:-1px;font-size:18px;font-weight:650;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}
 .kind a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--pitch)}
@@ -195,6 +213,13 @@ a{color:inherit}
 .seg{margin:0;padding:0}
 .grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .grid.two{grid-template-columns:1fr 1fr}
+.ptabs{grid-template-columns:repeat(3,1fr)}
+.ob{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+.ob.obhead .obnums{display:grid}
+.obnums{grid-template-columns:86px 112px 92px;flex:none}
+.obnums.can{grid-template-columns:86px 112px 92px 96px}
+.obprice{display:block}
+.obp{display:none}
 .form{grid-template-columns:repeat(3,1fr)}
 .game{grid-template-columns:60px minmax(0,1fr) 104px 400px}
 .mapwrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
@@ -449,8 +474,7 @@ function scoreMap(p){
   const row = (label, pct, wins) => `<div class="outrow"><span class="row between"><b style="font-weight:650">${label}</b><span class="num">${Math.round(pct)} in 100</span></span>${bar(pct, wins)}</div>`;
   const ends = win ? row(home + " win", m.H, p.side === "H" && n === 1) + row("Draw", m.D, false) + row(away + " win", m.A, p.side === "A" && n === 1) : row(home + " win", m.H, false) + row("Draw", m.D, false) + row(away + " win", m.A, false);
   const our = win && n > 1 ? row((p.side === "H" ? home : away) + " win by " + n + " or more", m.sum((i, j) => winsBet(p, i, j)), true) : "";
-  return `<p class="soft sm">How we think the game could go, if it were played 100 times. Green is where this bet wins.</p>
-<div class="grid two"><div class="panel"><h3 class="h2">Who wins</h3>${ends}${our}</div>
+  return `<div class="grid two"><div class="panel"><h3 class="h2">Who wins</h3>${ends}${our}</div>
 <div class="panel"><h3 class="h2">How many goals</h3>${row("Under " + line + " goals", 100 - over, p.side === "U")}${row("Over " + line + " goals", over, p.side === "O")}
 <span class="xs soft">We expect about ${m.lh.toFixed(1)} goals for ${home} and ${m.la.toFixed(1)} for ${away}.</span></div></div>
 <div class="panel" style="gap:0"><h3 class="h2" style="padding-bottom:6px">The six most likely scores</h3>${flat.slice(0, 6).map(f => { const w = winsBet(p, f[1], f[2]), isReal = real && real[0] === f[1] && real[1] === f[2];
@@ -491,9 +515,15 @@ function legOf(id){
 // What a bet means in plain words, for the bets that are not about one team winning.
 const means = code => code[0] === "O" ? Math.ceil(+code.slice(1)) + " or more goals in the game, both teams together" : code === "B" ? "Each team scores at least once" : code === "D" ? "Level after 90 minutes" : "";
 const canAdd = p => !p.nobet && !p.result && !p.early && p.day >= TODAY && !started(p);
+// The heading at the top of each part of the analysis: the same words as its tab, then one plain line.
+const phead = (title, text) => `<div class="col" style="gap:4px"><h2 class="h2">${title}</h2>${text ? `<p class="soft sm">${text}</p>` : ""}</div>`;
 function otherBets(p){
-  return `<div class="panel">${alts(p).map(a => { const id = "a~" + p.id + "~" + a.code, on = own.includes(id);
-    return `<div class="line" style="flex-wrap:wrap"><span class="col"><b style="font-weight:650">${a.label}</b><span class="xs soft">${means(a.code) ? means(a.code) + ". " : ""}${a.ours ? "Our pick, price " + cents(p.price) : a.price != null ? "Bookmaker price about " + cents(a.price) : "Price not checked"}</span></span><span class="row" style="gap:10px"><span class="num">${Math.round(a.chance)}%</span>${chip(levelOf(a.chance))}${canAdd(p) && !a.ours ? `<button class="add" data-own="${id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span></div>`; }).join("")}</div>
+  const add = canAdd(p), all = alts(p), goals = a => a.code[0] === "O" || a.code === "B";
+  const row = a => { const id = "a~" + p.id + "~" + a.code, on = own.includes(id), price = a.ours ? cents(p.price) : a.price != null ? "about " + cents(a.price) : "";
+    return `<div class="ob${a.ours ? " ours" : ""}"><span class="col obname"><span class="row wrap" style="gap:8px"><b style="font-weight:650">${a.label}</b>${a.ours ? `<span class="tag ${p.nobet ? "plain" : "ourpick"}">${p.nobet ? "Where we leaned" : "Our pick"}</span>` : ""}</span><span class="xs soft">${means(a.code)}<span class="obp">${means(a.code) ? ". " : ""}Price ${price || "not checked"}</span></span></span>
+<span class="obnums${add ? " can" : ""}"><span class="num obpct">${Math.round(a.chance)}%</span><span class="sm obprice ${price ? "" : "soft"}">${price || "not checked"}</span>${chip(levelOf(a.chance))}${add ? (a.ours ? "<span></span>" : `<button class="add" data-own="${id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>`) : ""}</span></div>`; };
+  const group = (title, list) => list.length ? `<div class="panel" style="gap:0"><div class="ob obhead"><h3 class="h2">${title}</h3><span class="obnums${add ? " can" : ""} xs soft"><span>Our chance</span><span class="obprice">Price</span><span></span>${add ? "<span></span>" : ""}</span></div>${list.map(row).join("")}</div>` : "";
+  return `${group("Who wins", all.filter(a => !goals(a)))}${group("Goals", all.filter(goals))}
 <p class="xs soft">Every number here comes from the same score map, so they always agree with each other. Only the main pick has had its price checked against our chance.</p>`;
 }
 
@@ -580,24 +610,25 @@ function viewPick(id){
   p = earlyLean(p) || passedCard(p) || p;
   if (!ready(p)) return `<a class="back" href="#picks">Back to picks</a><div class="col" style="gap:6px"><h1 class="h1">${p.match || "This game"}</h1><span class="soft">${isBusy(p) ? "Being researched now. It takes a few minutes." : p.status === "skipped" ? "The engine looked at this game and passed on it." : "The research did not finish."}</span></div>${ownerKey() && !isBusy(p) ? `<div class="panel" style="align-items:flex-start;max-width:640px">${p.error ? `<span class="tag bad" style="white-space:normal">${p.error}</span>` : ""}<a class="btn" href="#owner">Open owner tools</a></div>` : ""}`;
   const calls = load("fp_calls", {}), mine = calls[id], bets = load("fp_bets", {}), m = model(p), [home, away] = teams(p);
-  const tabs = [];
-  if (p.findings) tabs.push(["found", "What we found (" + p.findings.length + ")"]); else tabs.push(["why", "Why"]);
-  if (m) tabs.push(["map", "Likely scores"]);
-  if (p.findings) tabs.push(["out", "Who's out" + ((p.out || []).length ? " (" + p.out.reduce((a, t) => a + t.chips.length, 0) + ")" : "")]);
-  if (m) tabs.push(["bets", "Other bets"]);
-  if (p.factors) tabs.push(["factors", "18 factors (" + p.factors.n + " of 16)"]);
-  if (p.checks && !p.factors) tabs.push(["checks", "What we checked (" + p.checks.filter(Boolean).length + " of " + p.checks.length + ")"]);
-  if (p.before) tabs.push(["bet", "Checklist"]);
+  // Each tab has a plain title and one line saying what is inside. Order: the research first, then the betting.
+  const tabs = [], outN = (p.out || []).reduce((a, t) => a + t.chips.length, 0), otherN = m ? alts(p).filter(a => !a.ours).length : 0, plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  if (p.findings) tabs.push(["found", "Why this bet", plural(p.findings.length, "key finding")]); else tabs.push(["why", "Why this bet", "For and against"]);
+  if (p.findings) tabs.push(["out", "Team news", outN ? plural(outN, "player") + " out or doubtful" : (p.out || []).length ? "Nobody reported out" : "Not checked yet"]);
+  if (p.factors) tabs.push(["factors", "The 18 factors", p.factors.n + " of 16 had information"]);
+  if (p.checks && !p.factors) tabs.push(["checks", "What we checked", p.checks.filter(Boolean).length + " of " + p.checks.length + " looked up"]);
+  if (m) tabs.push(["bets", "Other bets", otherN + " more on this game"]);
+  if (m) tabs.push(["map", "Likely scores", "How the game could go"]);
+  if (p.before) tabs.push(["bet", "Before you bet", plural(p.before.length, "thing") + " to do"]);
   const tab = tabs.some(t => t[0] === pickTab) ? pickTab : tabs[0][0];
   let body;
-  if (tab === "found") body = `<p class="soft sm">The things that matter most for this bet. Each card is marked as helping the bet, a caution, or against it.</p><div class="grid two">${p.findings.map(f => `<div class="find"><div class="row between" style="align-items:flex-start;gap:10px"><span class="xs soft">${f.t}</span><span class="tag ${f.take[0]}">${({good:"Helps the bet",warn:"Caution",bad:"Against the bet"})[f.take[0]] || "Caution"}</span></div><h3>${f.take[1]}</h3><ul>${f.pts.map(x => `<li>${x}</li>`).join("")}</ul><span class="src">Source: ${f.src}</span></div>`).join("")}</div>`;
-  else if (tab === "why") body = `<div class="grid two"><div class="find"><span class="tag good" style="align-self:flex-start">For the bet</span><ul>${(p.why || []).map(x => `<li>${x}</li>`).join("")}</ul></div><div class="find"><span class="tag warn" style="align-self:flex-start">Against it</span><ul>${(p.risk || []).map(x => `<li>${x}</li>`).join("")}</ul></div></div>${p.fans ? `<div class="panel"><span class="xs soft">What fans say</span><p>${p.fans}</p></div>` : ""}`;
-  else if (tab === "factors") body = factorsTab(p);
-  else if (tab === "map") body = scoreMap(p);
-  else if (tab === "bets") body = `<p class="soft sm">Other bets on ${p.match}, worked out from the same numbers. The percentage is our chance that the bet wins.</p>` + otherBets(p);
-  else if (tab === "out") body = (p.out || []).length ? `<p class="soft sm">Players who are out or doubtful, and what that changes.</p><div class="grid two">${p.out.map(t => `<div class="panel"><div class="row wrap" style="gap:6px"><span class="badge">${abbr(t.team)}</span><b style="font-weight:650;margin-right:6px">${t.team}</b>${t.chips.map(c => `<span class="out ${c[0] === "OUT" ? "bad" : "warn"}">${c[0] === "OUT" ? "Out" : "Doubt"}: ${c[1]}</span>`).join("")}</div><p>${t.effect}</p>${t.angle ? `<span class="tag good" style="align-self:flex-start">${t.angle}</span>` : ""}</div>`).join("")}</div>` : `<div class="panel"><p>Team news has not been checked for this game yet.</p></div>`;
-  else if (tab === "checks") body = `<p class="soft sm">How much we actually looked up for this game. The more ticks, the more the pick has behind it.</p><div class="panel">${CHECKS.map((c, i) => `<div class="line"><span>${c}</span><span class="tick ${p.checks[i] ? "y" : "n"}" aria-label="${p.checks[i] ? "Checked" : "Not checked"}">${p.checks[i] ? "✓" : "–"}</span></div>`).join("")}</div><p class="xs soft">A tick means we looked it up for this game and it is in the findings. A dash means we did not, so treat the pick with more care.</p>`;
-  else body = `<p class="soft sm">Do these before you place the bet.</p><div class="panel" style="gap:0">${p.before.map((x, i) => `<div class="line" style="justify-content:flex-start"><span class="tick y" style="font-size:12px">${i + 1}</span><span>${x}</span></div>`).join("")}</div>`;
+  if (tab === "found") body = `${phead("Why this bet", "The things that matter most for this bet. Each card is marked as helping the bet, a caution, or against it.")}<div class="grid two">${p.findings.map(f => `<div class="find"><div class="row between" style="align-items:flex-start;gap:10px"><span class="xs soft">${f.t}</span><span class="tag ${f.take[0]}">${({good:"Helps the bet",warn:"Caution",bad:"Against the bet"})[f.take[0]] || "Caution"}</span></div><h3>${f.take[1]}</h3><ul>${f.pts.map(x => `<li>${x}</li>`).join("")}</ul><span class="src">Source: ${f.src}</span></div>`).join("")}</div>`;
+  else if (tab === "why") body = `${phead("Why this bet", "The case for the bet, and the case against it.")}<div class="grid two"><div class="find"><span class="tag good" style="align-self:flex-start">For the bet</span><ul>${(p.why || []).map(x => `<li>${x}</li>`).join("")}</ul></div><div class="find"><span class="tag warn" style="align-self:flex-start">Against it</span><ul>${(p.risk || []).map(x => `<li>${x}</li>`).join("")}</ul></div></div>${p.fans ? `<div class="panel"><span class="xs soft">What fans say</span><p>${p.fans}</p></div>` : ""}`;
+  else if (tab === "factors") body = phead("The 18 factors", "Every factor we scored for this game, what we found for it, and which side it favours.") + factorsTab(p);
+  else if (tab === "map") body = phead("Likely scores", "How we think the game could go, if it were played 100 times. Green is where this bet wins.") + scoreMap(p);
+  else if (tab === "bets") body = phead("Other bets on this game", "Worked out from the same numbers as the main pick. Our chance is how often we think the bet wins. The price is what the bookmakers ask, where we found one.") + otherBets(p);
+  else if (tab === "out") body = (p.out || []).length ? `${phead("Team news", "Players who are out or doubtful, and what that changes.")}<div class="grid two">${p.out.map(t => `<div class="panel"><div class="row wrap" style="gap:6px"><span class="badge">${abbr(t.team)}</span><b style="font-weight:650;margin-right:6px">${t.team}</b>${t.chips.map(c => `<span class="out ${c[0] === "OUT" ? "bad" : "warn"}">${c[0] === "OUT" ? "Out" : "Doubt"}: ${c[1]}</span>`).join("")}</div><p>${t.effect}</p>${t.angle ? `<span class="tag good" style="align-self:flex-start">${t.angle}</span>` : ""}</div>`).join("")}</div>` : `${phead("Team news", "")}<div class="panel"><p>Team news has not been checked for this game yet.</p></div>`;
+  else if (tab === "checks") body = `${phead("What we checked", "How much we actually looked up for this game. The more ticks, the more the pick has behind it.")}<div class="panel">${CHECKS.map((c, i) => `<div class="line"><span>${c}</span><span class="tick ${p.checks[i] ? "y" : "n"}" aria-label="${p.checks[i] ? "Checked" : "Not checked"}">${p.checks[i] ? "✓" : "–"}</span></div>`).join("")}</div><p class="xs soft">A tick means we looked it up for this game and it is in the findings. A dash means we did not, so treat the pick with more care.</p>`;
+  else body = `${phead("Before you bet", "Do these before you place the bet.")}<div class="panel" style="gap:0">${p.before.map((x, i) => `<div class="line" style="justify-content:flex-start"><span class="tick y" style="font-size:12px">${i + 1}</span><span>${x}</span></div>`).join("")}</div>`;
   const short = p.answer || p.plain, lead = short ? `<div class="answer"><span class="sm" style="font-weight:700">The short answer</span><p>${short}</p></div>` : "";
   return `<div class="pagegrid"><div class="pcol">
 <a class="back" href="#picks">Back to picks</a>
@@ -617,7 +648,7 @@ ${p.result && !betOf(id) ? "" : betBox([id], "this bet")}
 ${p.factors ? `<span class="xs soft">Automatic 18-factor run: ${p.factors.n} of 16 factors had information behind them.</span>` : (p.depth ? `<span class="xs soft">${p.depth}: built from previews and prices, not the full 18-factor run.</span>` : "")}
 ${ownerKey() && !p.result ? `<div class="panel"><span class="soft sm">Owner</span>${isBusy(p) ? `<span class="tag warn" style="align-self:flex-start">Researching again now</span>` : `<div class="row wrap" style="gap:8px"><input class="inp px" inputmode="numeric" placeholder="Price ¢" aria-label="Price now in cents" data-price="re-${id}" value="${ow.prices["re-" + id] != null ? ow.prices["re-" + id] : p.price}"><button class="btn" data-ow="rerun" data-id="${id}">Run the research again</button></div>`}${p.status === "failed" && p.error ? `<span class="tag bad" style="white-space:normal;align-self:flex-start">Last run failed: ${p.error}</span>` : ""}${ow.rmsg ? `<span class="tag bad" style="white-space:normal;align-self:flex-start">${ow.rmsg}</span>` : ""}</div>` : ""}
 </div><div class="pcol">
-<div class="seg" role="tablist">${tabs.map(t => `<button class="day" role="tab" data-ptab="${t[0]}" aria-pressed="${tab === t[0]}">${t[1]}</button>`).join("")}</div>
+<div class="ptabs" role="tablist" aria-label="Parts of the analysis">${tabs.map(t => `<button class="ptab" role="tab" data-ptab="${t[0]}" aria-selected="${tab === t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join("")}</div>
 ${body}</div></div>${slip()}`;
 }
 // ---------- my bets (kept on this device only) ----------
@@ -1106,7 +1137,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 37</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 38</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
