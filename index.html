@@ -1210,7 +1210,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 43</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 44</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1374,6 +1374,14 @@ document.addEventListener("input", e => {
   else if (t.dataset.f === "chat") chat.text = t.value;
   else if (t.dataset.f) ow.form[t.dataset.f] = t.value;
 });
+// A newer copy of the site. Browsers keep the old page for about ten minutes after an update, so on opening the site looks once for a newer version and loads it.
+(async () => { try {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const mine = +((document.documentElement.outerHTML.match(/Site version (\d+)/) || [])[1] || 0); if (!mine) return;
+  const r = await fetch(location.pathname + "?fresh=" + Date.now(), {cache: "no-store"}); if (!r.ok) return;
+  const m = (await r.text()).match(/Site version (\d+)/);
+  if (m && +m[1] > mine && sessionStorage.getItem("fp_fresh") !== m[1]) { sessionStorage.setItem("fp_fresh", m[1]); location.replace(location.pathname + "?v=" + m[1] + location.hash); }
+} catch (_e) { /* offline, or a copy that cannot check: carry on with this one */ } })();
 DATA.picks = DATA.picks.map(tidy);
 setTheme(load("fp_theme", null));
 first = !myLeagues();
