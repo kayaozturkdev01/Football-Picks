@@ -545,13 +545,14 @@ function proof(p){
 // An early look is the full research run days ahead, before team news is out. It is replaced by a fresh run once the game is near.
 const earlyNote = p => `<span class="earlynote"><b>Early look.</b> ${p && p.noprice ? "No bookmaker price is out yet, so this is the way the research leans, not a bet. " : ""}Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
 function fixture(p){
-  const can = canAdd(p), mine = can && betOf(p.id), on = own.includes(p.id), playing = !can && !p.nobet && !p.result && !p.early && started(p);
+  // + Add stays on a game that has kicked off, until it has a result, so a bet placed before kick-off can still be saved and tracked. The other bets on that game are offered only before kick-off.
+  const can = canAdd(p), playing = !can && !p.nobet && !p.result && !p.early && p.day >= TODAY && started(p), mine = (can || playing) && betOf(p.id), on = own.includes(p.id);
   const also = can ? alts(p).filter(a => !a.ours && a.code !== "D" && a.chance >= 55 && a.chance <= 93).slice(0, 2) : [];
   return `<div class="fix" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${p.ko}</span>
 <span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote(p) : ""}${playing ? `<span class="why trackrow">${betOf(p.id) ? "" : `<span class="sm soft">This game has kicked off, so it can no longer be added to a slip. Already on this bet? Save it and My bets tracks it live.</span>`}${betBox([p.id], "this bet")}</span>` : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
+<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote(p) : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -578,7 +579,7 @@ function viewPicks(){
   const fin = DATA.picks.filter(p => p.day === TODAY && p.result && ready(p)), won = fin.filter(p => p.result === "Won").length;
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
   let body;
-  own = own.filter(id => { const p = legOf(id); return p && p.day === day && !p.result && !started(p) && !betOf(id); });
+  own = own.filter(id => { const p = legOf(id); return p && p.day === day && !p.result && !betOf(id); });
   const past = day < TODAY, wonN = mine.filter(p => p.result === "Won").length, doneN = mine.filter(p => p.result).length;
   // One list for the day: every pick we show, plus the big clubs' games the engine passed on. Big games first, then the starred picks.
   const leans = past ? [] : passedOn(day).map(earlyLean).filter(p => p && !overdue(p));
@@ -600,7 +601,7 @@ ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out o
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
-${!past && showing.some(canAdd) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">Every game here has kicked off, so nothing more can be added today. Choose another day above for games still to come.</span>` : ""}
+${!past && showing.some(canAdd) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">These games have kicked off. Tap + Add on a bet you placed before kick-off, save it, and My bets tracks it live.</span>` : ""}
 <div class="list">${body}</div>
 ${all.length && (over.length || due.length) ? `<a class="quiet" href="#record">${over.length ? over.length + " finished today: " + overWon + " won, " + (over.length - overWon) + " lost" : "Today's record"}${dueSays ? (over.length ? ", " : ": ") + dueSays : ""}</a>` : ""}
 ${past ? "" : slip()}
@@ -834,9 +835,10 @@ ${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin
 function slip(){
   const legs = own.map(legOf).filter(Boolean), n = legs.length; if (!n) return "";
   const chance = legs.reduce((a, p) => a * p.chance / 100, 1) * 100, price = legs.reduce((a, p) => a * p.price / 100, 1) * 100;
+  const going = legs.filter(p => started(p)).length;
   return `<div class="slip" role="region" aria-label="The picks you added"><div class="row between wrap" style="gap:10px"><b>${n} added</b><span class="soft sm">${n > 1 ? "As one combo: " + (chance < 10 ? chance.toFixed(1) : Math.round(chance)) + "% chance, pays " + pays(price) : legs[0].pick}</span><button class="more" data-slip="clear" style="min-height:0;align-self:center">Clear</button></div>
 <div class="betform"><label class="col"><span class="xs soft">Stake on each bet</span><input class="inp px" inputmode="decimal" aria-label="Stake on each bet" data-stake="slip" value="${load("fp_stake", "")}"></label>
-<button class="btn${n > 1 ? "" : " main"}" data-slip="singles">${n > 1 ? "Save as " + n + " singles" : "Save to My bets"}</button>${n > 1 ? `<button class="btn main" data-slip="combo">Save as one combo</button>` : ""}${betErr && betForm === "slip" ? `<span class="tag bad">${betErr}</span>` : ""}</div></div>`;
+<button class="btn${n > 1 ? "" : " main"}" data-slip="singles">${n > 1 ? "Save as " + n + " singles" : "Save to My bets"}</button>${n > 1 ? `<button class="btn main" data-slip="combo">Save as one combo</button>` : ""}${betErr && betForm === "slip" ? `<span class="tag bad">${betErr}</span>` : ""}</div>${going ? `<span class="xs soft">${going === n ? (n > 1 ? "These games have" : "This game has") : going + " of these " + (going > 1 ? "games have" : "games has")} kicked off. Save ${n > 1 ? "them" : "it"} only if you placed the bet before kick-off. The price shown is the one from before the game.</span>` : ""}</div>`;
 }
 function comboCard(ids, title, plain){
   const legs = ids.map(legOf).filter(Boolean); if (legs.length < 2) return "";
@@ -1140,7 +1142,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 39</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 40</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
