@@ -107,6 +107,13 @@ a{color:inherit}
 .tag.ourpick{background:var(--pitch);color:var(--paper)}
 .obname{gap:2px;min-width:0}
 .obnums{display:grid;grid-template-columns:56px 1fr;align-items:center;gap:10px}
+.qtwrap{display:flex;flex-direction:column}
+.qt{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,.75fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.75fr);gap:2px 8px;align-items:baseline;padding:10px 0;border-top:1px solid var(--rule)}
+.qt .qn{grid-column:1/-1}
+.qt.qhead{border-top:0;padding:0 0 6px}
+.qt.qhead .qn{display:none}
+.qt>span{min-width:0}
+.qt>span:last-child{white-space:nowrap}
 .obnums.can{grid-template-columns:56px 1fr 92px}
 .obnums .chip{justify-self:start}
 .obprice{display:none}
@@ -225,6 +232,9 @@ a{color:inherit}
 .ob{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
 .ob.obhead .obnums{display:grid}
 .obnums{grid-template-columns:86px 112px 92px;flex:none}
+.qt{grid-template-columns:minmax(220px,2fr) repeat(5,minmax(0,1fr))}
+.qt .qn{grid-column:auto}
+.qt.qhead .qn{display:block}
 .obnums.can{grid-template-columns:86px 112px 92px 96px}
 .obprice{display:block}
 .obp{display:none}
@@ -1224,6 +1234,57 @@ function gamesHtml(){
 ${open && !(p && isBusy(p)) ? `<input class="inp px" inputmode="numeric" placeholder="Price ¢" aria-label="Price in cents for ${esc(match)}" data-price="${g.id}" value="${esc(ow.prices[g.id] || "")}">` : "<span></span>"}
 <span class="row wrap" style="gap:8px;justify-content:flex-end">${runTag(p)}${open && !(p && isBusy(p)) ? `<button class="btn" data-ow="run" data-id="${g.id}" ${ow.busy ? "disabled" : ""}>${p ? "Run again" : "Research"}</button>` : (open ? "" : `<span class="soft sm">${g.state === "FT" ? "Finished" : "Started"}</span>`)}</span></div>`; }).join("")).join("") + (cut ? `<p class="soft sm">Showing the first 120. Search to narrow it down.</p>` : "");
 }
+/* ----- Owner only: every other bet on every finished game, settled quietly. None of it is part of the public record. ----- */
+const OB = {state: "", fx: {}, rows: {}, busy: false};
+const OB_TYPES = [["O1.5","Over 1.5 goals"],["O2.5","Over 2.5 goals"],["O3.5","Over 3.5 goals"],["B","Both teams to score"],["F","Favourite to win"],["D","Draw"],["X","Outsider to win"],["F2","Favourite to win by 2 or more"],["F3","Favourite to win by 3 or more"]];
+const OB_PX = {H:"h", D:"d", A:"a", "O1.5":"o15", "O2.5":"o25", "O3.5":"o35", H2:"h2", H3:"h3", A2:"a2", A3:"a3"};
+// A game counts once it has our numbers and a final score: the pick's own score, or the score in the results store for a game we passed on.
+const obGames = () => DATA.picks.filter(p => p.probs && p.goals && p.day <= TODAY && !p.early);
+const obScore = p => { if (/^\d+-\d+$/.test(p.score || "")) return p.score.split("-").map(Number); const f = OB.fx[p.fixture]; return f && f.hg != null && f.ag != null && /^(FT|AET|FT_PEN)$/.test(f.state || "") ? [f.hg, f.ag] : null; };
+// The last price stored before kick-off, in cents to buy the bet. Used only where both sides of the price are there and close together.
+const obPrice = (p, code) => { const f = OB.fx[p.fixture], q = f && f.prices && OB_PX[code] ? f.prices[OB_PX[code]] : null; return Array.isArray(q) && q.length === 2 && q[1] > q[0] && q[1] - q[0] <= 8 && q[1] >= 1 && q[1] <= 99 ? q[1] : null; };
+async function obLoad(){
+  if (OB.state === "loading") return; OB.state = "loading";
+  try {
+    const ids = [...new Set(obGames().map(p => p.fixture).filter(Boolean))], h = {apikey: SB.key, Authorization: "Bearer " + SB.key};
+    for (let i = 0; i < ids.length; i += 120) {
+      const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,hg,ag,state,prices&id=in.(" + ids.slice(i, i + 120).join(",") + ")", {headers: h}); if (!r.ok) throw new Error("load");
+      (await r.json()).forEach(f => { OB.fx[f.id] = f; });
+    }
+    OB.state = "ready"; OB.at = Date.now();
+  } catch (e) { OB.state = "failed"; }
+  obWork();
+}
+// The score model takes a moment per game, so the games are worked through a few at a time and each answer is kept.
+function obWork(){
+  if (OB.busy || OB.state === "loading" || !OB.state) return; OB.busy = true;
+  const step = () => {
+    const todo = obGames().filter(p => { const k = OB.rows[p.id]; return !(k && k.at === p.updated && k.fx === OB.state); }).slice(0, 8);
+    todo.forEach(p => { const sc = obScore(p), list = sc ? alts(p) : [], fav = list.length && model(p).H >= model(p).A ? "H" : "A", und = fav === "H" ? "A" : "H";
+      const type = c => c === fav ? "F" : c === und ? "X" : c === fav + "2" ? "F2" : c === fav + "3" ? "F3" : c;
+      OB.rows[p.id] = {at: p.updated, fx: OB.state, bets: list.map(a => ({t: type(a.code), chance: a.chance, won: altWins(a.code, sc[0], sc[1]), price: obPrice(p, a.code)}))}; });
+    if (todo.length) { if (location.hash === "#owner") { const el = document.getElementById("obpanel"); if (el) el.outerHTML = obPanel(); } setTimeout(step, 0); } else OB.busy = false;
+  };
+  setTimeout(step, 0);
+}
+const obSum = list => { const n = list.length, won = list.filter(b => b.won).length, pr = list.filter(b => b.price != null);
+  return {n, won, said: n ? list.reduce((a, b) => a + b.chance, 0) / n : 0, priced: pr.length, profit: pr.reduce((a, b) => a + (b.won ? 100 / b.price - 1 : -1), 0)}; };
+function obPanel(){
+  const games = obGames(), done = games.filter(p => OB.rows[p.id] && OB.rows[p.id].at === p.updated && OB.rows[p.id].fx === OB.state), left = games.length - done.length;
+  const sets = done.map(p => OB.rows[p.id].bets).filter(b => b.length), low = ow.ob === "low", keep = b => !low || b.chance >= 70;
+  const num = (v, cls) => `<span class="num${cls ? " " + cls : ""}">${v}</span>`;
+  const row = (label, x, note) => `<div class="qt qrow"><span class="qn"><b style="font-weight:650">${label}</b>${note ? `<span class="xs soft"> ${note}</span>` : ""}</span>${x.n ? num(x.n) + num(x.won) + num(Math.round(x.said) + "%") + num(Math.round(x.won / x.n * 100) + "%") + (x.priced ? `<span class="num ${x.profit >= 0 ? "won" : "lost"}">${(x.profit >= 0 ? "+" : "") + x.profit.toFixed(1)} <span class="xs soft" style="font-weight:500">in ${x.priced}</span></span>` : `<span class="soft sm">no price</span>`) : `<span class="soft sm" style="grid-column:span 5">None yet</span>`}</div>`;
+  const rows = OB_TYPES.map(([t, label]) => row(label, obSum(sets.flatMap(b => b.filter(x => x.t === t && keep(x)))))).join("");
+  const safest = obSum(sets.map(b => b.reduce((a, x) => x.chance > a.chance ? x : a, b[0])).filter(keep));
+  const main = recItems(false), mainSum = {n: main.length, won: main.filter(p => p.result === "Won").length, said: main.length ? main.reduce((a, p) => a + p.chance, 0) / main.length : 0, priced: main.length, profit: main.reduce((a, p) => a + (p.result === "Won" ? 100 / p.price - 1 : -1), 0)};
+  const status = OB.state === "failed" ? `<span class="tag bad" style="align-self:flex-start">The results could not be loaded. Open this page again to retry.</span>` : OB.state !== "ready" || left ? `<span class="tag warn" style="align-self:flex-start">Working it out${left && OB.state === "ready" ? ", " + left + " games to go" : ""}</span>` : "";
+  return `<div class="panel" id="obpanel"><div class="row between wrap"><h2 class="h2">Other bets, tracked quietly</h2><span class="soft sm">${sets.length} finished games</span></div>
+<span class="soft sm">Every other bet on every game we researched, settled against the final score. That includes games we passed on. Only you see this, and none of it counts in the Record.</span>
+<div class="row wrap" style="gap:8px"><button class="btn" data-ow="ob" data-id="all" aria-pressed="${!low}">Every bet</button><button class="btn" data-ow="ob" data-id="low" aria-pressed="${low}">Only bets we rated 70% or more</button></div>${status}
+<div class="qtwrap"><div class="qt qhead xs soft"><span class="qn">Bet</span><span>Games</span><span>Won</span><span>We said</span><span>Happened</span><span>Profit</span></div>
+${rows}${row("The safest bet on each game", safest, "whichever we rated most likely")}${row("Our main picks", mainSum, "the public record, at the price when we picked")}</div>
+<span class="xs soft">We said is the average chance we gave the bet. Happened is how often it won. If Happened keeps coming in under We said, we are rating that bet too highly. Profit is in stakes at 1 stake a bet, at the last price before kick-off, for the games where a price was stored. Favourite means the side we rated more likely to win. With fewer than about 300 games in a row, treat it as a first look.</span></div>`;
+}
 function viewOwner(){
   const head = `<a class="back" href="#picks">Back to picks</a>`;
   if (!ownerKey()) return `${head}<div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1><span class="soft">Only the owner can run research. Paste your owner key once on this device.</span></div>
@@ -1233,7 +1294,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 47</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 48</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1247,6 +1308,7 @@ ${ow.gmsg ? `<span class="tag bad" style="align-self:flex-start;white-space:norm
 <datalist id="lgs">${names.map(n => `<option value="${n}">`).join("")}</datalist>
 <div class="row wrap" style="gap:10px"><button class="btn main" data-ow="runmanual" ${ow.busy ? "disabled" : ""}>Run the research for ${dayLabel(ow.date).toLowerCase() === "today" ? "today" : dayLabel(ow.date)}</button>${ow.fmsg ? `<span class="tag bad">${ow.fmsg}</span>` : ""}</div></div>
 ${learnPanels()}
+${obPanel()}
 ${ow.learn && ow.learn.review ? reviewNumbers(ow.learn.review.stats) : ""}
 <div class="grid two"><div class="panel"><h2 class="h2">Results</h2><span class="soft sm">Finished games are checked by themselves twice an hour. This checks now.</span>
 <button class="btn" data-ow="grade" style="align-self:flex-start">Check results now</button>${ow.grade ? `<span class="sm">${ow.grade}</span>` : ""}</div>
@@ -1271,6 +1333,7 @@ ${(L.lessons || []).length ? `<span class="soft sm" style="padding-top:6px">Less
 async function setLearn(body){ try { ow.learn = await engine(Object.assign({action: "set"}, body)); ow.lmsg = ""; } catch (e) { ow.lmsg = esc(say(e)); } render(); }
 async function ownerAct(t){
   const a = t.dataset.ow;
+  if (a === "ob") { ow.ob = t.dataset.id; return render(); }
   if (a === "schedule") { ow.smsg = "Fetching"; render(); try { const r = await engine({action: "schedule"}); ow.smsg = r.saved + " games saved" + (r.problems && r.problems.length ? ". " + esc(r.problems[0]) : ""); await loadRemote(true); } catch (e) { ow.smsg = esc(say(e)); } return render(); }
   if (a === "auto" && ow.learn) return setLearn({auto_on: !ow.learn.auto_on});
   if (a === "early" && ow.learn) return setLearn({early_on: !ow.learn.early_on});
@@ -1302,6 +1365,7 @@ function ownerOpen(){
   if (!ow.ping) engine({action: "ping"}).then(r => { ow.ping = r; render(); }).catch(() => {});
   if (!ow.learn) engine({action: "learn"}).then(r => { ow.learn = r; render(); }).catch(() => {});
   if (!ow.cache[ow.date] && !ow.loading) loadGames();
+  if (!OB.state || OB.state === "failed" || (OB.state === "ready" && Date.now() - OB.at > 600000)) obLoad(); else obWork();
   if (DATA.picks.some(isBusy)) watch();
 }
 
