@@ -113,6 +113,7 @@ a{color:inherit}
 .kind{display:flex;gap:26px;border-bottom:1px solid var(--rule)}
 .kind a{padding:6px 0 12px;margin-bottom:-1px;font-size:18px;font-weight:650;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}
 .kind a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--pitch)}
+.trackrow{flex-direction:row!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px!important}
 .why{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--rule)}
 .why .lead{font-size:15px;line-height:1.4}
 .takes{display:flex;flex-direction:column;gap:6px}
@@ -348,12 +349,14 @@ const ready = p => !!p.pick && p.chance != null && p.price != null;
 const isBusy = p => p.status === "researching" && p.updated && Date.now() - new Date(p.updated).getTime() < 450000;
 const didFail = p => p.status === "failed" || (p.status === "researching" && !isBusy(p));
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-let TODAY = iso(new Date());
+// The site's day is the football day in UK time, the same day the picks are filed under. A phone set to another time zone must not move on to tomorrow while tonight's games are still being played.
+const ukToday = () => { const o = {}; for (const x of new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit"}).formatToParts(new Date())) o[x.type] = x.value; return o.year + "-" + o.month + "-" + o.day; };
+let TODAY = ukToday();
 const toDate = id => { const p = id.split("-"); return new Date(+p[0], p[1] - 1, +p[2]); };
 function dayLabel(id){ return id === TODAY ? "Today" : toDate(id).toLocaleDateString("en-GB", {weekday:"short", day:"numeric"}); }
-function buildDays(){ const t = new Date(); DATA.days = [0, 1, 2, 3, 4, 5, 6].map(n => { const id = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)); return {id, label: dayLabel(id)}; }); }
+function buildDays(){ const t = toDate(TODAY); DATA.days = [0, 1, 2, 3, 4, 5, 6].map(n => { const id = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)); return {id, label: dayLabel(id)}; }); }
 function startDay(){ return TODAY; }
-function rollDay(){ const t = iso(new Date()); if (t === TODAY) return false; TODAY = t; buildDays(); if (day < TODAY) day = TODAY; own = []; if (ow && ow.date < TODAY) ow.date = TODAY; return true; }
+function rollDay(){ const t = ukToday(); if (t === TODAY) return false; TODAY = t; buildDays(); if (day < TODAY) day = TODAY; own = []; if (ow && ow.date < TODAY) ow.date = TODAY; return true; }
 // The site talks about "the bookmaker price" only. Names of markets and bookmakers in the research text are taken out before it is shown.
 const SHOPS = /\b(polymarket|kalshi|smarkets|bet365|william hill|paddy power|betfair( exchange)?|sky ?bet|ladbrokes|pinnacle|unibet|betway|bwin|1xbet|draftkings|fanduel|coral|betfred|888sport|oddschecker|oddsportal)\b/i;
 function scrub(t){
@@ -542,13 +545,13 @@ function proof(p){
 // An early look is the full research run days ahead, before team news is out. It is replaced by a fresh run once the game is near.
 const earlyNote = p => `<span class="earlynote"><b>Early look.</b> ${p && p.noprice ? "No bookmaker price is out yet, so this is the way the research leans, not a bet. " : ""}Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
 function fixture(p){
-  const can = canAdd(p), mine = can && betOf(p.id), on = own.includes(p.id);
+  const can = canAdd(p), mine = can && betOf(p.id), on = own.includes(p.id), playing = !can && !p.nobet && !p.result && !p.early && started(p);
   const also = can ? alts(p).filter(a => !a.ours && a.code !== "D" && a.chance >= 55 && a.chance <= 93).slice(0, 2) : [];
   return `<div class="fix" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${p.ko}</span>
 <span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote(p) : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
+<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote(p) : ""}${playing ? `<span class="why trackrow">${betOf(p.id) ? "" : `<span class="sm soft">This game has kicked off, so it can no longer be added to a slip. Already on this bet? Save it and My bets tracks it live.</span>`}${betBox([p.id], "this bet")}</span>` : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -597,7 +600,7 @@ ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out o
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
-${!past && showing.some(p => !p.nobet && !p.result && !p.early) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : ""}
+${!past && showing.some(canAdd) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">Every game here has kicked off, so nothing more can be added today. Choose another day above for games still to come.</span>` : ""}
 <div class="list">${body}</div>
 ${all.length && (over.length || due.length) ? `<a class="quiet" href="#record">${over.length ? over.length + " finished today: " + overWon + " won, " + (over.length - overWon) + " lost" : "Today's record"}${dueSays ? (over.length ? ", " : ": ") + dueSays : ""}</a>` : ""}
 ${past ? "" : slip()}
@@ -1132,12 +1135,12 @@ function viewOwner(){
   const head = `<a class="back" href="#picks">Back to picks</a>`;
   if (!ownerKey()) return `${head}<div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1><span class="soft">Only the owner can run research. Paste your owner key once on this device.</span></div>
 <div class="panel" style="max-width:560px"><label class="field">Owner key<input class="inp" type="password" data-f="key" autocomplete="off" value="${esc(ow.key)}"></label><button class="btn main" data-ow="savekey" style="align-self:flex-start">Save key</button>${ow.msg ? `<span class="tag ${ow.msg === "Checking" ? "warn" : "bad"}" style="align-self:flex-start;white-space:normal">${ow.msg}</span>` : ""}</div>`;
-  const days = [0, 1, 2].map(n => { const t = new Date(); return iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)); });
+  const days = [0, 1, 2].map(n => { const t = toDate(TODAY); return iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)); });
   const runs = DATA.picks.filter(p => p.status).sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 8), f = ow.form;
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 38</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 39</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
