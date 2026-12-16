@@ -145,6 +145,10 @@ a{color:inherit}
 .rhead{font-size:13px;font-weight:650;padding-top:10px}
 @media(max-width:620px){.rrow.sum{grid-template-columns:1fr 56px 76px}.rrow.sum .lab{grid-column:1/-1;margin-bottom:-6px}}
 .pct.thin,.big.thin{color:var(--soft)}
+.slipx{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.slipmult{font-size:30px;line-height:1;color:var(--pitch)}
+.slipret{margin-left:auto;font-weight:650}
+.betmult{font-size:18px;color:var(--pitch)}
 .slip{position:sticky;bottom:68px;z-index:2;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;background:var(--sheet);border:1px solid var(--ink);box-shadow:0 10px 28px rgba(0,0,0,.16)}
 .quiet{align-self:flex-start;padding:12px 0;font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 .find{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
@@ -417,6 +421,8 @@ const priceIn = t => { t = String(t || "").trim().replace(",", "."); if (/^evens
 const priceLabel = () => ({pct: "Price you paid, %", dec: "Odds you got, like 1.80", frac: "Odds you got, like 5/2"})[oddsMode()];
 const oddsPick = () => `<div class="col" style="gap:10px"><h2 class="h2">How prices are shown</h2><div class="seg" role="tablist">${[["pct", "Percent", "64%"], ["dec", "Decimal", "1.56"], ["frac", "Fraction", "4/7"]].map(([k, n, ex]) => `<button class="day" role="tab" data-odds="${k}" aria-pressed="${oddsMode() === k}">${n} <span style="font-weight:500;opacity:.75">${ex}</span></button>`).join("")}</div><span class="soft sm">One price, three ways of writing it. Fractions are the usual way in Britain.</span></div>`;
 function pays(p){ const x = 100 / p; return (x < 10 ? x.toFixed(1) : Math.round(x)) + "x"; }
+// The multiplier a price pays, to two places (59% pays 1.69x), so it visibly moves as games are added to a combo.
+const multN = p => 100 / Math.max(0.5, Math.min(99.5, +p)), multTxt = x => x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : String(Math.round(x)), mult = p => multTxt(multN(p)) + "x";
 function gcd(a, b){ return b ? gcd(b, a % b) : a; }
 function inWords(c){
   let best = null;
@@ -819,7 +825,7 @@ ${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4p
     : b.lost ? `<div class="row between">${paid}<span class="lost num">-${money(b.stake)}</span></div>`
     : `<div class="row between">${paid}<span class="num">Pays ${money(b.pays)}</span></div>` + (b.playing ? (livebox ? livebox + aiBox(b) : "") || (`<span class="soft sm">${b.live.some(x => x.L) ? "No live value: this bet was settled at 90 minutes and the result will follow." : "In play. There is no live score for this game yet, so there is no live value."}</span>`)
       : `<div class="answer" style="padding:14px;gap:4px"><b>Worth about ${money(b.worth)} now</b><span class="sm">Cash out only if your app offers more than that. If it offers less, stay in.</span></div>`);
-  return `<div class="panel"><div class="row between"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b>${tag}</div><div class="col" style="gap:0">${legs}</div>${value}
+  return `<div class="panel"><div class="row between"><span class="row" style="gap:10px;align-items:baseline"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b><span class="num betmult" title="What the bet pays for each 1 staked">${mult(b.price)}</span></span>${tag}</div><div class="col" style="gap:0">${legs}</div>${value}
 ${betForm === b.k ? betBox(b.ids, "") + `<button class="more" data-betdel="${b.k}" style="min-height:0">Remove this bet</button>` : `<button class="more" data-betform="${b.k}" style="min-height:0">Change or remove</button>`}</div>`;
 }
 function viewBets(){
@@ -838,11 +844,14 @@ ${open.length ? `<div class="col" style="gap:10px"><h2 class="h2">Open (${open.l
 ${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
 <span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Calm, Watch and Warning come from shots and corners in the last ten minutes: they are shown for information and do not change the numbers yet. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
 }
+// What a stake comes back as, shown on the slip and kept up to date while the stake is typed.
+const slipRet = (v, x, n) => { const st = parseFloat(String(v).replace(",", ".")); return st > 0 ? "Stake " + money(st) + " pays " + money(st * x) + (n > 1 ? " as a combo" : "") : ""; };
 function slip(){
   const legs = own.map(legOf).filter(Boolean), n = legs.length; if (!n) return "";
   const chance = legs.reduce((a, p) => a * p.chance / 100, 1) * 100, price = legs.reduce((a, p) => a * p.price / 100, 1) * 100;
   const going = legs.filter(p => started(p)).length;
-  return `<div class="slip" role="region" aria-label="The picks you added"><div class="row between wrap" style="gap:10px"><b>${n} added</b><span class="soft sm">${n > 1 ? "As one combo: " + (chance < 10 ? chance.toFixed(1) : Math.round(chance)) + "% chance, pays " + pays(price) : legs[0].pick}</span><button class="more" data-slip="clear" style="min-height:0;align-self:center">Clear</button></div>
+  return `<div class="slip" role="region" aria-label="The picks you added"><div class="row between wrap" style="gap:10px"><b>${n} added</b><button class="more" data-slip="clear" style="min-height:0;align-self:center">Clear</button></div>
+<div class="slipx"><span class="num slipmult">${mult(price)}</span><span class="col" style="gap:2px;min-width:0"><span class="sm" style="font-weight:650">${n > 1 ? "As one combo of " + n : legs[0].pick}</span><span class="xs soft">${n > 1 ? legs.map(p => multTxt(multN(p.price))).join(" × ") + ". " : ""}${chance < 10 ? chance.toFixed(1) : Math.round(chance)}% chance${n > 1 ? " that every part wins" : ""}.</span></span><span class="sm slipret" id="slipret" data-x="${multN(price)}" data-n="${n}">${slipRet(load("fp_stake", ""), multN(price), n)}</span></div>
 <div class="betform"><label class="col"><span class="xs soft">Stake on each bet</span><input class="inp px" inputmode="decimal" aria-label="Stake on each bet" data-stake="slip" value="${load("fp_stake", "")}"></label>
 <button class="btn${n > 1 ? "" : " main"}" data-slip="singles">${n > 1 ? "Save as " + n + " singles" : "Save to My bets"}</button>${n > 1 ? `<button class="btn main" data-slip="combo">Save as one combo</button>` : ""}${betErr && betForm === "slip" ? `<span class="tag bad">${betErr}</span>` : ""}</div>${going ? `<span class="xs soft">${going === n ? (n > 1 ? "These games have" : "This game has") : going + " of these " + (going > 1 ? "games have" : "games has")} kicked off. Save ${n > 1 ? "them" : "it"} only if you placed the bet before kick-off. The price shown is the one from before the game.</span>` : ""}</div>`;
 }
@@ -859,13 +868,13 @@ function comboCard(ids, title, plain){
   const leg = p => `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.result && p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match + ", " + p.ko}</span></span><span class="sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : started(p) ? `<span class="soft">In play</span>` : `<span class="soft">${any ? "Still to play" : Math.round(p.chance) + "%"}</span>`}</span></a>`;
   return `<div class="panel"><div class="row between"><b class="h2">${title || legs.length + " picks"}</b>${head}</div>
 <div class="col" style="gap:0">${legs.map(leg).join("")}</div>
-${done ? `<div class="row between wrap" style="gap:4px 12px"><span class="soft sm">${st.won ? "Every part won." : (lostN > 1 ? lostN + " parts lost" : "One part lost") + ", so the combo lost."}</span><span class="num">${st.won ? "Paid" : "Would have paid"} ${pays(price)}</span></div>` : `${gauge(chance, price)}${gkey(chance, price)}
-<div class="row between"><span class="soft sm">${any ? "Before kick-off: " + inWords(chance).toLowerCase() : inWords(chance)}</span><span class="num">Pays ${pays(price)}</span></div>`}${plain || (done && !betOf(betKey(ids))) ? "" : betBox(ids, "this combo")}</div>`;
+${done ? `<div class="row between wrap" style="gap:4px 12px"><span class="soft sm">${st.won ? "Every part won." : (lostN > 1 ? lostN + " parts lost" : "One part lost") + ", so the combo lost."}</span><span class="num">${st.won ? "Paid" : "Would have paid"} ${mult(price)}</span></div>` : `${gauge(chance, price)}${gkey(chance, price)}
+<div class="row between"><span class="soft sm">${any ? "Before kick-off: " + inWords(chance).toLowerCase() : inWords(chance)}</span><span class="num">Pays ${mult(price)}</span></div>`}${plain || (done && !betOf(betKey(ids))) ? "" : betBox(ids, "this combo")}</div>`;
 }
 function ladder(ids){
-  const legs = ids.map(legOf).filter(Boolean); let c = 1;
-  return `<div class="panel" style="gap:0"><b style="font-weight:650;padding-bottom:6px">How each pick changes it</b>${legs.map((p, i) => { c *= p.chance / 100; const pct = c * 100;
-    return `<div class="line"><span class="col"><span>${i ? "Add " : ""}${p.pick}</span><span class="xs soft">${p.match}, ${Math.round(p.chance)}% alone</span></span><span class="row" style="gap:10px"><span class="num">${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%</span>${chip(levelOf(pct))}</span></div>`; }).join("")}</div>`;
+  const legs = ids.map(legOf).filter(Boolean); let c = 1, x = 1;
+  return `<div class="panel" style="gap:0"><b style="font-weight:650;padding-bottom:6px">How each pick changes it</b>${legs.map((p, i) => { c *= p.chance / 100; x *= multN(p.price); const pct = c * 100;
+    return `<div class="line"><span class="col"><span>${i ? "Add " : ""}${p.pick}</span><span class="xs soft">${p.match}, ${Math.round(p.chance)}% and ${mult(p.price)} alone</span></span><span class="row" style="gap:10px"><span class="num" style="color:var(--pitch)">${multTxt(x)}x</span><span class="num">${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%</span>${chip(levelOf(pct))}</span></div>`; }).join("")}</div>`;
 }
 function readyCombos(pool){
   // Every way of joining 2 to 5 of the day's picks (one per game), sorted into the four risk levels by value.
@@ -1201,7 +1210,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 42</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 43</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1358,7 +1367,8 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.offer) { const v = parseFloat(String(t.value).replace(",", ".")); if (v > 0) offers[t.dataset.offer] = v; else delete offers[t.dataset.offer]; render(); } });
 document.addEventListener("input", e => {
   const t = e.target;
-  if (t.dataset.price) ow.prices[t.dataset.price] = t.value;
+  if (t.dataset.stake === "slip") { const r = document.getElementById("slipret"); if (r) r.textContent = slipRet(t.value, +r.dataset.x, +r.dataset.n); }
+  else if (t.dataset.price) ow.prices[t.dataset.price] = t.value;
   else if (t.dataset.f === "q") { ow.q = t.value; const g = document.getElementById("games"); if (g) g.innerHTML = gamesHtml(); }
   else if (t.dataset.f === "key") ow.key = t.value;
   else if (t.dataset.f === "chat") chat.text = t.value;
