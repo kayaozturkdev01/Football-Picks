@@ -216,6 +216,7 @@ a{color:inherit}
 .seg{margin:0;padding:0}
 .grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .grid.two{grid-template-columns:1fr 1fr}
+.grid.guide{gap:28px 36px;align-items:start}
 .ptabs{grid-template-columns:repeat(3,1fr)}
 .ob{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
 .ob.obhead .obnums{display:grid}
@@ -233,6 +234,7 @@ a{color:inherit}
 <a class="brand" href="#picks">FOOTBALL <i>PICKS</i></a>
 <nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 <button class="ctl icon" data-theme-toggle="1" id="themebtn" aria-label="Switch between light and dark"></button>
+<a class="ctl safe" href="#guide" aria-label="How it works" title="How it works"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span class="lbl">How it works</span></a>
 <a class="ctl" href="#leagues">Leagues</a>
 <a class="ctl safe" href="#safe" aria-label="Bet safely" title="Bet safely"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-2.9 8.3-7 10-4.100-1.7-7-5.400-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="lbl">Bet safely</span></a>
 <a class="ctl" href="#owner" id="ownerbtn" hidden>Owner</a>
@@ -573,6 +575,8 @@ function noBets(d){
 <div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${p.early ? "Early look: " + whyNot(p) : cap(whyNot(p))}</span></div>`).join("")}</div></div>`;
 }
 let picksTab = "all";
+// One finished (or past) pick as a line: the bet, the game with its score, the level, and Won or Lost.
+const doneLine = p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right">${p.result || "No result yet"}</span></span></a>`;
 // Singles and Combos are two views of the one Picks tab. Each keeps its own address, so the back button and links still work.
 const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#picks" aria-current="${k === "singles"}">Singles</a><a href="#combos" aria-current="${k === "combos"}">Combos</a></nav>`;
 function viewPicks(){
@@ -591,8 +595,8 @@ function viewPicks(){
   const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
   if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets an early look first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
-  else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right">${p.result || "No result yet"}</span></span></a>`).join("")}</div>`;
-  else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p><a class="btn" href="#record">See today's record</a></div>`;
+  else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
+  else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${!over.length && dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
   else body = showing.slice().sort(order).map(fixture).join("");
@@ -605,11 +609,11 @@ ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being 
 ${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
 ${!past && showing.some(canAdd) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">These games have kicked off. Tap + Add on a bet you placed before kick-off, save it, and My bets tracks it live.</span>` : ""}
 <div class="list">${body}</div>
-${all.length && (over.length || due.length) ? `<a class="quiet" href="#record">${over.length ? over.length + " finished today: " + overWon + " won, " + (over.length - overWon) + " lost" : "Today's record"}${dueSays ? (over.length ? ", " : ": ") + dueSays : ""}</a>` : ""}
+${over.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Finished ${day === TODAY ? "today" : "that day"}: ${overWon} won, ${over.length - overWon} lost</h2><a class="go" href="#record">Full record</a></div><div class="panel" style="gap:0">${over.slice().sort((a, b) => (a.result === "Won" ? 0 : 1) - (b.result === "Won" ? 0 : 1) || levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>${dueSays ? `<span class="soft sm">${dueSays[0].toUpperCase() + dueSays.slice(1)}.</span>` : ""}</div>` : all.length && due.length ? `<span class="soft sm">${dueSays[0].toUpperCase() + dueSays.slice(1)}.</span>` : ""}
 ${past ? "" : slip()}
 ${past ? "" : noBets(day)}
 ${comingUp(day, todays.concat(passedOn(day)))}
-<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "★ means we recommend the bet at this price. The green run is our chance of the bet winning. The amber post is the bookmaker price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only. <a href="#safe">Bet safely</a>.</p>`;
+<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "★ means we recommend the bet at this price. The green run is our chance of the bet winning. The amber post is the bookmaker price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only. <a href="#guide">How it works</a>. <a href="#safe">Bet safely</a>.</p>`;
 }
 function viewPick(id){
   let p = byId(id); if (!p) return viewPicks();
@@ -842,14 +846,21 @@ function slip(){
 <div class="betform"><label class="col"><span class="xs soft">Stake on each bet</span><input class="inp px" inputmode="decimal" aria-label="Stake on each bet" data-stake="slip" value="${load("fp_stake", "")}"></label>
 <button class="btn${n > 1 ? "" : " main"}" data-slip="singles">${n > 1 ? "Save as " + n + " singles" : "Save to My bets"}</button>${n > 1 ? `<button class="btn main" data-slip="combo">Save as one combo</button>` : ""}${betErr && betForm === "slip" ? `<span class="tag bad">${betErr}</span>` : ""}</div>${going ? `<span class="xs soft">${going === n ? (n > 1 ? "These games have" : "This game has") : going + " of these " + (going > 1 ? "games have" : "games has")} kicked off. Save ${n > 1 ? "them" : "it"} only if you placed the bet before kick-off. The price shown is the one from before the game.</span>` : ""}</div>`;
 }
+// How a combo stands: lost as soon as one part loses, won when every part has won, otherwise still going or not started.
+function comboState(legs){
+  const lost = legs.some(p => p.result === "Lost"), won = !lost && legs.every(p => p.result === "Won"), wonN = legs.filter(p => p.result === "Won").length;
+  return {lost, won, wonN, going: !lost && !won && legs.some(p => p.result || started(p))};
+}
 function comboCard(ids, title, plain){
   const legs = ids.map(legOf).filter(Boolean); if (legs.length < 2) return "";
   const price = legs.reduce((a, p) => a * p.price / 100, 1) * 100, chance = legs.reduce((a, p) => a * p.chance / 100, 1) * 100, k = levelOf(chance);
-  const done = legs.every(p => p.result), won = done && legs.every(p => p.result === "Won");
-  return `<div class="panel"><div class="row between"><b class="h2">${title || legs.length + " picks"}</b>${!done && plain === "solo" ? `<span class="row" style="gap:6px"><span class="tag plain">Stands alone</span>${chip(k)}</span>` : done ? `<span class="${won ? "won" : "lost"} sm">${won ? "Won" : "Lost"}</span>` : chip(k)}</div>
-<div class="col" style="gap:0">${legs.map(p => `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.match}, ${p.ko}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : Math.round(p.chance) + "%"}</span></a>`).join("")}</div>
-${gauge(chance, price)}${gkey(chance, price)}
-<div class="row between"><span class="soft sm">${inWords(chance)}</span><span class="num">Pays ${pays(price)}</span></div>${plain || (done && !betOf(betKey(ids))) ? "" : betBox(ids, "this combo")}</div>`;
+  const st = comboState(legs), done = st.lost || st.won, any = done || st.going, lostN = legs.filter(p => p.result === "Lost").length;
+  const head = st.lost ? `<span class="tag bad">Combo lost</span>` : st.won ? `<span class="tag good">Combo won</span>` : st.going ? `<span class="tag warn">${st.wonN ? st.wonN + " of " + legs.length + " won so far" : "In play"}</span>` : plain === "solo" ? `<span class="row" style="gap:6px"><span class="tag plain">Stands alone</span>${chip(k)}</span>` : chip(k);
+  const leg = p => `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${p.result && p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match + ", " + p.ko}</span></span><span class="sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : started(p) ? `<span class="soft">In play</span>` : `<span class="soft">${any ? "Still to play" : Math.round(p.chance) + "%"}</span>`}</span></a>`;
+  return `<div class="panel"><div class="row between"><b class="h2">${title || legs.length + " picks"}</b>${head}</div>
+<div class="col" style="gap:0">${legs.map(leg).join("")}</div>
+${done ? `<div class="row between wrap" style="gap:4px 12px"><span class="soft sm">${st.won ? "Every part won." : (lostN > 1 ? lostN + " parts lost" : "One part lost") + ", so the combo lost."}</span><span class="num">${st.won ? "Paid" : "Would have paid"} ${pays(price)}</span></div>` : `${gauge(chance, price)}${gkey(chance, price)}
+<div class="row between"><span class="soft sm">${any ? "Before kick-off: " + inWords(chance).toLowerCase() : inWords(chance)}</span><span class="num">Pays ${pays(price)}</span></div>`}${plain || (done && !betOf(betKey(ids))) ? "" : betBox(ids, "this combo")}</div>`;
 }
 function ladder(ids){
   const legs = ids.map(legOf).filter(Boolean); let c = 1;
@@ -885,6 +896,12 @@ function viewCombos(){
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"}), sets = readyCombos(pool), n = sets.reduce((t, x) => t + x[1].length, 0);
   own = own.filter(id => { const p = legOf(id); return p && open.some(q => q.id === (p.base || p.id)); });
   const taken = own.map(legOf).filter(Boolean).map(p => p.match), canBuild = open.length >= 2, tab = canBuild && comboTab === "own" ? "own" : "ready";
+  // Combos from this day's full list of picks that have at least one game started or finished. Shown with each game's result and the combo's own.
+  const keyOf = ids => ids.slice().sort().join("+"), shownKeys = new Set(sets.flatMap(x => x[1]).map(c => keyOf(c.ids)));
+  const under = dayCombos(day).map(c => ({c, st: comboState(c.ids.map(legOf).filter(Boolean))})).filter(x => x.st.lost || x.st.won || x.st.going);
+  const tally = under.length ? under.filter(x => x.st.won).length + " won, " + under.filter(x => x.st.lost).length + " lost, " + under.filter(x => x.st.going).length + " still going" : "";
+  const extra = under.filter(x => !shownKeys.has(keyOf(x.c.ids))).sort((x, y) => (x.st.going ? 0 : 1) - (y.st.going ? 0 : 1) || (x.st.won ? 0 : 1) - (y.st.won ? 0 : 1));
+  const underBlock = extra.length ? `<div class="col" style="gap:10px"><h2 class="h2">Already under way or finished</h2><span class="soft sm">Combos from ${day === TODAY ? "today's" : "this day's"} full list of picks. Each game shows won or lost, and the combo shows its own result as soon as it is known.</span><div class="grid">${extra.map(x => comboCard(x.c.ids, COUNT[x.c.ids.length], true)).join("")}</div></div>` : "";
   let body;
   if (pool.length < 2) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${pool.length ? "One pick is not a combo" : "No picks for this day yet"}</h2><p class="soft">A combo joins two or more picks from the same day. ${pool.length ? "There is only one so far." : "They appear here as soon as the day has two picks."}</p><a class="btn" href="#picks">See the singles</a></div>`;
   else if (tab === "ready") body = sets.map(([k, list]) => `<div class="col" style="gap:10px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">${chip(k)}<span class="soft sm">${LEVEL_SAYS[k]}</span></div><div class="grid">${list.map(c => comboCard(c.ids, COUNT[c.ids.length], c.solo ? "solo" : "")).join("")}</div></div>`).join("");
@@ -895,10 +912,11 @@ ${own.length >= 2 ? `<div class="grid two">${comboCard(own, "Your combo", true)}
 ${slip()}
 <div class="panel"><b style="font-weight:650">Why more picks is not safer</b><span class="soft sm">Every pick in a combo has to win, so the chances multiply. Two picks that each win 8 times in 10 both win about 64 times in 100. Five of them all win about 33 times in 100. Ten of them all win about 11 times in 100, which is a long shot, even though each one alone is low risk. The payout grows for the same reason.</span></div></div>`;
   return `${kindTabs("combos")}
-<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${pool.length < 2 ? "No combos" : n + " ready-made combo" + (n > 1 ? "s" : "") + " from " + pool.length + " picks"}. Every part of a combo has to win.</span></div>
+<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${pool.length < 2 ? "No combos" : n + " ready-made combo" + (n > 1 ? "s" : "") + " from " + pool.length + " picks"}. Every part of a combo has to win.${tally ? " So far: " + tally + "." : ""}</span></div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${canBuild ? `<div class="seg" role="tablist"><button class="day" role="tab" data-ctab="ready" aria-pressed="${tab === "ready"}">Ready-made (${n})</button><button class="day" role="tab" data-ctab="own" aria-pressed="${tab === "own"}">Build your own${own.length ? " (" + own.length + ")" : ""}</button></div>` : ""}
-${body}`;
+${body}
+${tab === "ready" ? underBlock : ""}`;
 }
 let recLevel = "all";
 const wonN = l => l.filter(p => p.result === "Won").length, share = l => l.length ? Math.round(wonN(l) / l.length * 100) : 0;
@@ -976,6 +994,45 @@ ${!combos && !today ? recLeagues(S) : ""}
 <p class="xs soft" style="max-width:820px">How to read it. The green run is the share that won. The amber post is the average bookmaker price of those bets, which is the share that has to win to break even. Green past the post means the bets beat their prices. A figure in grey rests on fewer than 10 results, too few to judge.${combos ? " Combos are counted from " + longDay(COMBO_FROM) + " and are rebuilt from each day's full list of picks." : ""}</p>
 ${listDay ? `<h2 class="h2" style="padding-top:6px">${listDay === TODAY ? "Today" : listDay === yd ? "Yesterday" : dayName}, one by one</h2>` + (combos ? comboResults(listDay) : dayResults(listDay, "all", true)) : ""}
 <a class="quiet" href="#history${combos ? "-combos" : ""}">Past 7 days</a>`;
+}
+// How it works: what the site is, what each page is for, what the numbers mean, and what we suggest.
+function viewGuide(){
+  const line = (name, text, href) => `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b style="font-weight:650">${name}</b><span class="soft sm">${text}</span></span>${href ? `<a class="go" href="${href}" style="flex:none">Open</a>` : ""}</div>`;
+  const lvl = (k, text) => `<div class="line" style="justify-content:flex-start;gap:14px"><span style="flex:none;min-width:86px">${chip(k)}</span><span class="sm">${text}</span></div>`;
+  const sec = (title, lead, body) => `<div class="col" style="gap:10px"><div class="col" style="gap:4px"><h2 class="h2">${title}</h2>${lead ? `<span class="soft sm" style="max-width:720px">${lead}</span>` : ""}</div>${body}</div>`;
+  return `<a class="back" href="#picks">Back to picks</a>
+<div class="col" style="gap:6px"><h1 class="h1">How this site works</h1><span class="soft" style="max-width:720px">Football Picks researches each game and shows the one bet it thinks is best, with our chance of it winning next to the bookmaker price. It places no bets and holds no money. You decide, and you bet wherever you normally do.</span></div>
+<div class="grid two guide">
+${sec("The pages", "", `<div class="panel" style="gap:0">
+${line("Picks", "Today's games and the week ahead. Each card is one game and our pick for it. Tap + Add to keep a pick. The Singles and Combos switch at the top shows single bets, or combos made from the same picks.", "#picks")}
+${line("Full analysis", "Opens from any pick. It shows why we picked the bet, team news, the 18 factors we score, other bets on the same game, the likely scores, and what to check before you bet.")}
+${line("My bets", "The bets you saved. They stay on this device only. While a game is being played it shows the score, the minute and our chance now, and says whether a cash-out offer is worth taking.", "#bets")}
+${line("Record", "Every pick we showed, won or lost, by day and by risk level. Nothing is left out.", "#record")}
+${ownerKey() ? line("Ask AI", "Ask a question about any pick and get a plain answer. For the owner only, for now.", "#ask") : ""}
+${line("Leagues", "Choose the competitions you want to see.", "#leagues")}
+${line("Bet safely", "The rules that matter more than any pick.", "#safe")}</div>`)}
+${sec("What the numbers mean", "", `<div class="panel" style="gap:0">
+${line("Our chance", "How often we think the bet wins. 80% means about 8 times in 10. It still loses 2 times in 10.")}
+${line("Price", "What the bookmakers charge, shown the same way. It is how often the bet has to win just to break even.")}
+${line("The bar", "The green run is our chance. The amber post is the price. Green past the post means our chance is above the price.")}
+${line("★ Recommended", "We think the price is fair or better. A pick without a star is one we would not pay that price for.")}
+${line("Good price, Slight edge, Fair price", "How our chance compares with the price. All three get a star. Price a bit high and Price too high do not.")}
+${line("No bet", "The engine looked at the game and passed on it, and says why.")}
+${line("Early look", "Researched days ahead, before team news is out. It may change, and it cannot be added yet.")}</div>`)}
+${sec("The four risk levels", "The level comes from our chance only. A higher chance means a lower payout.", `<div class="panel" style="gap:0">
+${lvl("low", "Wins 70 times in 100 or more.")}
+${lvl("bal", "Wins 55 to 69 times in 100.")}
+${lvl("risky", "Wins 35 to 54 times in 100. It loses about as often as it wins, or more.")}
+${lvl("long", "Wins fewer than 35 times in 100. Bigger payout, and most of them lose.")}</div>`)}
+${sec("What we suggest", "", `<div class="panel" style="gap:0">
+${line("Mostly Low risk and Balanced", "Keep to starred singles at these two levels. They are what this site is built around.")}
+${line("The same small stake every time", "Do not raise it after a win or after a loss.")}
+${line("Combos", "Every part has to win, so the chance falls with each pick you add. If you play combos, keep to the Low risk and Balanced ones, and keep them to two or three picks.")}
+${line("Risky and Long shot", "They pay more because they win less often. They are for when you want a higher return and accept that most of them lose.")}
+${line("What the Record counts", "The big number for singles on the Record page is Low risk and Balanced only. Risky and Long shot picks are still listed there, each on its own line, but they are not part of the big number.")}
+${line("No promises", "Every number here is an estimate. A good run does not make the next bet safer.")}</div>`)}
+</div>
+<p class="xs soft">Estimates, not guarantees. 18+ only. Betting is not legal everywhere. Check the rules where you live.</p>`;
 }
 // Betting safely: the house rules, in plain words.
 function viewSafe(){
@@ -1144,7 +1201,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 41</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 42</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1230,6 +1287,7 @@ function render(){
   else if (h === "leagues") v.innerHTML = viewLeagues(false);
   else if (h === "owner") v.innerHTML = viewOwner();
   else if (h === "safe") v.innerHTML = viewSafe();
+  else if (h === "guide") v.innerHTML = viewGuide();
   else if (h === "ask") { v.innerHTML = viewAsk(); tab = "ask"; }
   else if (h === "combos") v.innerHTML = viewCombos();
   else if (h === "record" || h === "record-combos") { v.innerHTML = viewRecord(h !== "record"); tab = "record"; }
