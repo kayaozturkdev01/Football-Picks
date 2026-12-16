@@ -507,7 +507,7 @@ ${(f.rules || []).length ? `<div class="row wrap" style="gap:6px"><span class="s
   const lean = !has ? ["tick n", "Nothing found"] : s === 0 ? ["src", "Neutral"] : [win ? (Math.sign(s) === dir ? "tag good" : "tag bad") : "tag warn", (Math.abs(s) === 2 ? "Strongly favours " : "Favours ") + (s > 0 ? home : away)];
   return `<div class="line" style="align-items:flex-start"><span class="col" style="gap:3px"><b style="font-weight:650">${i + 1}. ${name} <span class="soft xs" style="font-weight:500">weight ${Math.round(f.w[i])}</span></b>${has && f.notes[i] ? `<span class="sm soft">${f.notes[i]}</span>` : ""}</span><span class="${lean[0] === "tick n" ? "soft sm" : lean[0]}" style="flex:none;white-space:nowrap">${lean[1]}</span></div>`; }).join("")}</div>`;
 }
-const altWins = (code, h, a) => code === "H" ? h > a : code === "A" ? a > h : code === "D" ? h === a : code === "B" ? h > 0 && a > 0 : code[0] === "O" ? h + a > +code.slice(1) : code[0] === "H" ? h - a >= +code.slice(1) : a - h >= +code.slice(1);
+const altWins = (code, h, a) => code === "H" ? h > a : code === "A" ? a > h : code === "D" ? h === a : code === "B" ? h > 0 && a > 0 : code[0] === "O" ? h + a > +code.slice(1) : code[0] === "U" ? h + a < +code.slice(1) : code[0] === "H" ? h - a >= +code.slice(1) : a - h >= +code.slice(1);
 // Every other bet on a game, from the same score map as the main pick. A bookmaker price is known only where the research found one.
 function alts(p){
   if (p._alts) return p._alts; const m = model(p); if (!m) return (p._alts = []);
@@ -520,8 +520,23 @@ function alts(p){
   return (p._alts = list.map(([code, label, chance, price]) => ({code, label, chance, price, ours: code === mine})).sort((x, y) => y.chance - x.chance));
 }
 // A leg of a bet: one of our picks, or another bet on one of our games (its id starts with a~).
+// A saved bet keeps the bet it was saved as. The research on a game can run again and change its pick, or pass on it; a bet already saved must not change with it.
+// So the first time a saved pick is seen, the site notes what the bet was (fp_kept). If the pick later differs, the saved bet is still shown and settled as that bet.
+const pickCode = p => !p || !p.side ? "" : p.side === "H" || p.side === "A" ? p.side + ((p.margin || 1) > 1 ? p.margin : "") : (p.side === "O" || p.side === "U") && p.goals ? p.side + p.goals[0] : "";
+function keepBets(){
+  const b = load("fp_bets", {}), kept = load("fp_kept", {}); let changed = false;
+  Object.keys(b).forEach(k => { const v = b[k]; ((v && v.ids) || [k]).forEach(id => { if (String(id).indexOf("a~") === 0 || kept[id]) return; const p = byId(id), code = pickCode(p); if (p && ready(p) && !p.nobet && code) { kept[id] = {code, label: p.pick, chance: p.chance, price: p.price}; changed = true; } }); });
+  if (changed) save("fp_kept", kept);
+}
+function keptLeg(id){
+  const k = load("fp_kept", {})[id], p = byId(id); if (!k || !p || !betLegs().has(id)) return null;
+  if (ready(p) && !p.nobet && pickCode(p) === k.code) return null;
+  const sc = /^\d+-\d+$/.test(p.score || "") ? p.score.split("-").map(Number) : null;
+  return {id, base: p.id, isAlt: true, kept: true, code: k.code, pick: k.label, match: p.match, ko: p.ko, day: p.day, league: p.league, fixture: p.fixture, chance: k.chance, price: k.price, result: sc ? (altWins(k.code, sc[0], sc[1]) ? "Won" : "Lost") : "", score: p.score, level: levelOf(k.chance)};
+}
+const betLegs = () => { const s = new Set(), b = load("fp_bets", {}); Object.keys(b).forEach(k => { const v = b[k]; ((v && v.ids) || [k]).forEach(id => s.add(id)); }); return s; };
 function legOf(id){
-  if (String(id).indexOf("a~") !== 0) return byId(id);
+  if (String(id).indexOf("a~") !== 0) return keptLeg(id) || byId(id);
   const part = String(id).split("~"), p = byId(part[1]); if (!p || !ready(p)) return null;
   const a = alts(p).find(x => x.code === part[2]); if (!a) return null;
   const sc = /^\d+-\d+$/.test(p.score || "") ? p.score.split("-").map(Number) : null;
@@ -681,7 +696,7 @@ const started = p => !p.result && koAt(p) <= Date.now(), overdue = p => koAt(p) 
 // The engine writes the score, minute and red cards of games in play into the games store about once a minute. My bets reads them here.
 let LIVE = {}, PRESS = {}, liveT = null, offers = {};
 const legBase = p => p.isAlt ? byId(p.base) : p;
-const legCode = p => p.isAlt ? String(p.id).split("~")[2] : "";
+const legCode = p => p.code || (p.isAlt ? String(p.id).split("~")[2] : "");
 const legWins = p => p.isAlt ? ((i, j) => altWins(legCode(p), i, j)) : ((i, j) => winsBet(p, i, j));
 function liveIds(){
   const s = new Set();
@@ -819,7 +834,7 @@ function betBox(ids, label){
 function betCard(b){
   const tag = b.won ? `<span class="tag good">Won</span>` : b.lost ? `<span class="tag bad">Lost</span>` : b.playing ? `<span class="tag warn">In play</span>` : `<span class="tag plain">Not started</span>`;
   const legs = b.legs.map((p, i) => { const lv = b.live[i], on = lv.L && !p.result, begun = !p.result && koAt(legBase(p)) <= Date.now();
-    return `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${on ? `<i class="livedot" aria-hidden="true"></i>` + liveNote(p, lv.L) + signTag(signFor(p, lv.L)) : (p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match) + ", " + dayLabel(p.day) + " " + (p.ko || "") + (begun ? ". No live score for this game yet." : "")}</span></span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : on && lv.now != null ? `<b class="num" style="color:var(--ink)">${lv.now >= 99.5 ? "100" : lv.now < 10 && lv.now > 0 ? lv.now.toFixed(1) : Math.round(lv.now)}%</b> now` : Math.round(p.chance) + "%"}</span></a>`; }).join("");
+    return `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${on ? `<i class="livedot" aria-hidden="true"></i>` + liveNote(p, lv.L) + signTag(signFor(p, lv.L)) : (p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match) + ", " + dayLabel(p.day) + " " + (p.ko || "") + (begun ? ". No live score for this game yet." : "")}</span>${p.kept ? `<span class="xs soft">Our pick for this game changed after you saved this bet. Your bet is tracked as you saved it.</span>` : ""}</span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : on && lv.now != null ? `<b class="num" style="color:var(--ink)">${lv.now >= 99.5 ? "100" : lv.now < 10 && lv.now > 0 ? lv.now.toFixed(1) : Math.round(lv.now)}%</b> now` : Math.round(p.chance) + "%"}</span></a>`; }).join("");
   const adv = b.playing && b.hasLive ? liveAdvice(b) : null;
   const livebox = adv ? `<div class="answer livebox" data-k="${adv[0]}" style="padding:14px;gap:6px"><b>${adv[1]}</b><span class="sm">${adv[2]}</span>
 ${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4px"><span class="sm">Worth about <b class="num">${money(b.worth)}</b> now</span><label class="row" style="gap:8px"><span class="sm">Offer you see</span><input class="inp px" inputmode="decimal" aria-label="The cash-out offer you are being shown" data-offer="${b.k}" value="${offers[b.k] || ""}" style="width:92px"></label></div>` : ""}</div>` : "";
@@ -1214,7 +1229,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 45</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 46</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1287,7 +1302,7 @@ function ownerOpen(){
 }
 
 function render(){
-  rollDay();
+  rollDay(); keepBets();
   let h = location.hash.replace("#", "");
   if (!h) h = first ? "welcome" : "picks";
   const v = document.getElementById("view");
@@ -1333,7 +1348,7 @@ document.addEventListener("click", e => {
     const b = load("fp_bets", {}), at = new Date().toISOString();
     if (t.dataset.slip === "combo" && legs.length > 1) { const ids = legs.map(p => p.id); b[betKey(ids)] = {stake: st, price: +(legs.reduce((a, p) => a * p.price / 100, 1) * 100).toFixed(2), at, ids}; }
     else legs.forEach(p => { b[p.id] = {stake: st, price: p.price, at}; });
-    save("fp_bets", b); save("fp_stake", st); own = []; betForm = ""; betErr = ""; location.hash = "#bets"; return;
+    save("fp_bets", b); keepBets(); save("fp_stake", st); own = []; betForm = ""; betErr = ""; location.hash = "#bets"; return;
   }
   if (t.dataset.retry) { offline = false; render(); loadRemote(); return; }
   if (t.dataset.betform != null) { betForm = t.dataset.betform; betErr = ""; render(); return; }
@@ -1341,7 +1356,7 @@ document.addEventListener("click", e => {
     const k = t.dataset.betsave, box = f => document.querySelector("[data-" + f + "=\"" + k + "\"]") || {value: "", dataset: {}}, st = parseFloat(box("stake").value.replace(",", ".")), pb = box("paid");
     const pr = pb.value.trim() === pb.dataset.was ? +pb.dataset.cents : priceIn(pb.value);
     if (!(st > 0)) betErr = "Type your stake"; else if (!(pr > 0 && pr < 100)) betErr = oddsMode() === "pct" ? "The price is between 1 and 99" : "Type the odds you got";
-    else { const b = load("fp_bets", {}), ids = t.dataset.ids.split(","), old = b[k] && b[k] !== true ? b[k] : {}; b[k] = Object.assign({stake: st, price: pr, at: old.at || new Date().toISOString()}, ids.length > 1 ? {ids} : {}); save("fp_bets", b); save("fp_stake", st); betForm = ""; betErr = ""; }
+    else { const b = load("fp_bets", {}), ids = t.dataset.ids.split(","), old = b[k] && b[k] !== true ? b[k] : {}; b[k] = Object.assign({stake: st, price: pr, at: old.at || new Date().toISOString()}, ids.length > 1 ? {ids} : {}); save("fp_bets", b); keepBets(); save("fp_stake", st); betForm = ""; betErr = ""; }
     render(); return;
   }
   if (t.dataset.betdel) { const b = load("fp_bets", {}); delete b[t.dataset.betdel]; save("fp_bets", b); betForm = ""; render(); return; }
