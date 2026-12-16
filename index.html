@@ -523,9 +523,13 @@ function alts(p){
 // A saved bet keeps the bet it was saved as. The research on a game can run again and change its pick, or pass on it; a bet already saved must not change with it.
 // So the first time a saved pick is seen, the site notes what the bet was (fp_kept). If the pick later differs, the saved bet is still shown and settled as that bet.
 const pickCode = p => !p || !p.side ? "" : p.side === "H" || p.side === "A" ? p.side + ((p.margin || 1) > 1 ? p.margin : "") : (p.side === "O" || p.side === "U") && p.goals ? p.side + p.goals[0] : "";
+// Seven picks for Thursday 17 December were changed by a fresh research run late on the 16th, before this safeguard existed. A bet saved before that run is one of these.
+const SEED_KEPT = {"2026-12-17-twente-kairat":{"code":"H","label":"FC Twente to win","chance":83,"price":85},"2026-12-17-inter-club-d-escaldes-agf":{"code":"A","label":"AGF to win","chance":64,"price":65},"2026-12-17-kauno-zalgiris-freiburg":{"code":"O1.5","label":"Over 1.5 goals","chance":85,"price":84},"2026-12-17-monaco-lincoln-red-imps":{"code":"O2.5","label":"Over 2.5 goals","chance":85,"price":84},"2026-12-17-panathinaikos-brighton-hove-albion":{"code":"O1.5","label":"Over 1.5 goals","chance":80,"price":78},"2026-12-17-real-avila-real-madrid":{"code":"O1.5","label":"Over 1.5 goals","chance":95,"price":93},"2026-12-17-fleetwood-town-everton":{"code":"O1.5","label":"Over 1.5 goals","chance":80,"price":81}}, SEED_BEFORE = "2026-12-16T22:54:00.000Z";
 function keepBets(){
   const b = load("fp_bets", {}), kept = load("fp_kept", {}); let changed = false;
-  Object.keys(b).forEach(k => { const v = b[k]; ((v && v.ids) || [k]).forEach(id => { if (String(id).indexOf("a~") === 0 || kept[id]) return; const p = byId(id), code = pickCode(p); if (p && ready(p) && !p.nobet && code) { kept[id] = {code, label: p.pick, chance: p.chance, price: p.price}; changed = true; } }); });
+  Object.keys(b).forEach(k => { const v = b[k]; ((v && v.ids) || [k]).forEach(id => { if (String(id).indexOf("a~") === 0) return;
+    const sd = SEED_KEPT[id]; if (sd && (v === true || !v.at || v.at < SEED_BEFORE)) { if (!kept[id] || kept[id].code !== sd.code) { kept[id] = sd; changed = true; } return; }
+    if (kept[id]) return; const p = byId(id), code = pickCode(p); if (p && ready(p) && !p.nobet && code) { kept[id] = {code, label: p.pick, chance: p.chance, price: p.price}; changed = true; } }); });
   if (changed) save("fp_kept", kept);
 }
 function keptLeg(id){
@@ -1229,7 +1233,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 46</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 47</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
