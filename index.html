@@ -561,6 +561,16 @@ const means = code => code[0] === "O" ? Math.ceil(+code.slice(1)) + " or more go
 const canAdd = p => !p.nobet && !p.result && !p.early && p.day >= TODAY && !started(p);
 // The heading at the top of each part of the analysis: the same words as its tab, then one plain line.
 const phead = (title, text) => `<div class="col" style="gap:4px"><h2 class="h2">${title}</h2>${text ? `<p class="soft sm">${text}</p>` : ""}</div>`;
+// Confirmed line-ups, read about an hour before kick-off: how many of each side's usual eleven start. A warning when the side we picked to win has left out four or more.
+function xiNote(p, full){
+  const x = p.fixture && !p.result ? XI[p.fixture] : null; if (!x || !x.ok || (!x.H && !x.A)) return "";
+  const [home, away] = teams(p), side = (k, name) => x[k] ? {name, miss: x[k].of - x[k].u, u: x[k].u, of: x[k].of, out: x[k].out || []} : null, S = [side("H", home), side("A", away)].filter(Boolean);
+  const mine = p.side === "H" ? S.find(t => t.name === home) : p.side === "A" ? S.find(t => t.name === away) : null;
+  const warn = !!mine && !p.nobet && mine.miss >= 4, heavy = S.some(t => t.miss >= 5);
+  const tag = warn ? `<span class="tag bad" style="white-space:normal">Line-up warning: ${mine.name} have left out ${mine.miss} of their usual eleven</span>` : `<span class="tag ${heavy ? "warn" : "plain"}">${heavy ? "Line-ups are out: heavy changes" : "Line-ups are out"}</span>`;
+  const text = S.map(t => `${t.name} start ${t.u} of their usual ${t.of}` + (full && t.out.length ? ` (not starting: ${t.out.map(esc).join(", ")})` : "")).join(". ") + ".";
+  return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${tag}<span class="soft">${text}${warn ? " We picked them to win before the line-ups were known. Think again before you bet." : ""}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${tag}<span class="xs soft">${text}</span></span>`;
+}
 function otherBets(p){
   const add = canAdd(p), all = alts(p), goals = a => a.code[0] === "O" || a.code === "B";
   const row = a => { const id = "a~" + p.id + "~" + a.code, on = own.includes(id), price = a.ours ? cents(p.price) : a.price != null ? "about " + cents(a.price) : "";
@@ -593,7 +603,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${p.ko}</span>
 <span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${p.early && !p.result ? earlyNote(p) : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
+<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${xiNote(p)}${p.early && !p.result ? earlyNote(p) : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -686,6 +696,7 @@ ${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a b
 <div class="row wrap" style="gap:8px">${chip(p.level)}${status(p)}<span class="soft sm">${p.league}, ${dayLabel(p.day)} ${p.ko}</span></div></div>
 ${p.early && !p.result ? `<div class="panel earlybox" style="gap:4px"><span class="sm" style="font-weight:700">Early look</span><span class="soft">This game was researched days ahead, from what is known so far. Team news, press conferences and line-ups are not out yet, so the pick may change. The full research replaces it the day before the game.</span></div>` : ""}
 ${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the early look</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the early pick" : "The early look said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
+${xiNote(p, true)}
 ${lead}
 ${p.pm && p.pm.note ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span class="soft">${esc(p.pm.note)}</span>${p.pm.call && p.pm.why ? `<span class="row wrap" style="gap:8px;padding-top:6px;align-items:baseline">${callTag(p.pm.call)}<span class="soft">${esc(p.pm.why)}</span></span>` : ""}</div>` : ""}
 <div class="panel">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}
@@ -708,7 +719,7 @@ const koAt = p => { const t = Date.parse(p.day + "T" + (/^\d\d:\d\d$/.test(p.ko 
 const started = p => !p.result && koAt(p) <= Date.now(), overdue = p => koAt(p) + 135 * 60000 < Date.now();
 // ---------- live tracker ----------
 // The engine writes the score, minute and red cards of games in play into the games store about once a minute. My bets reads them here.
-let LIVE = {}, PRESS = {}, liveT = null, offers = {};
+let LIVE = {}, PRESS = {}, XI = {}, liveT = null, offers = {};
 const legBase = p => p.isAlt ? byId(p.base) : p;
 const legCode = p => p.code || (p.isAlt ? String(p.id).split("~")[2] : "");
 const legWins = p => p.isAlt ? ((i, j) => altWins(legCode(p), i, j)) : ((i, j) => winsBet(p, i, j));
@@ -716,13 +727,15 @@ function liveIds(){
   const s = new Set();
   Object.keys(load("fp_bets", {})).forEach(k => { const v = betOf(k); ((v && v.ids) || [k]).forEach(id => { const p = legOf(id), b = p && legBase(p); if (b && b.fixture && !b.result && koAt(b) <= Date.now() + 5 * 60000) s.add(b.fixture); }); });
   DATA.picks.forEach(p => { if (p.day === TODAY && p.fixture && !p.result && ready(p) && started(p)) s.add(p.fixture); });
+  // From 80 minutes before kick-off the confirmed line-ups are looked for, on picks and on the games we passed on.
+  DATA.picks.forEach(p => { if (p.day === TODAY && p.fixture && !p.result && p.probs && !started(p) && koAt(p) <= Date.now() + 80 * 60000) s.add(p.fixture); });
   return [...s];
 }
 async function loadLive(){
   const ids = liveIds(); if (!ids.length) return;
   try {
-    const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,live,press&id=in.(" + ids.join(",") + ")", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
-    let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } if (x.press && JSON.stringify(PRESS[x.id]) !== JSON.stringify(x.press)) { PRESS[x.id] = x.press; changed = true; } });
+    const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,live,press,xi&id=in.(" + ids.join(",") + ")", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
+    let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } if (x.press && JSON.stringify(PRESS[x.id]) !== JSON.stringify(x.press)) { PRESS[x.id] = x.press; changed = true; } if (x.xi && JSON.stringify(XI[x.id]) !== JSON.stringify(x.xi)) { XI[x.id] = x.xi; changed = true; } });
     // Do not redraw while someone is typing a stake or an offer.
     const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
     if (changed && !typing && /^(bets|pick-|picks|combos|$)/.test(location.hash.slice(1))) render();
@@ -1253,6 +1266,7 @@ async function obLoad(){
     }
     OB.state = "ready"; OB.at = Date.now();
   } catch (e) { OB.state = "failed"; }
+  if (location.hash === "#owner") { const el = document.getElementById("pxpanel"); if (el) el.outerHTML = pxPanel(); }
   obWork();
 }
 // The score model takes a moment per game, so the games are worked through a few at a time and each answer is kept.
@@ -1285,6 +1299,26 @@ function obPanel(){
 ${rows}${row("The safest bet on each game", safest, "whichever we rated most likely")}${row("Our main picks", mainSum, "the public record, at the price when we picked")}</div>
 <span class="xs soft">We said is the average chance we gave the bet. Happened is how often it won. If Happened keeps coming in under We said, we are rating that bet too highly. Profit is in stakes at 1 stake a bet, at the last price before kick-off, for the games where a price was stored. Favourite means the side we rated more likely to win. With fewer than about 300 games in a row, treat it as a first look.</span></div>`;
 }
+// Owner only: did the price move our way after we picked? The price when we picked against the last price before kick-off, for the same bet.
+function closePrice(p){
+  const code = pickCode(p), f = OB.fx[p.fixture], pr = f && f.prices; if (!pr || !code) return null;
+  const q = pr[OB_PX[code[0] === "U" ? "O" + code.slice(1) : code]]; if (!(Array.isArray(q) && q.length === 2 && q[1] > q[0] && q[1] - q[0] <= 8)) return null;
+  return code[0] === "U" ? 100 - q[0] : q[1];
+}
+function pxPanel(){
+  const rows = DATA.picks.filter(p => ready(p) && !p.nobet && p.depth === "AI run, market price" && p.fixture && p.day <= TODAY && (p.result || started(p)))
+    .map(p => ({p, close: closePrice(p)})).filter(x => x.close != null).map(x => ({...x, move: Math.round(x.close - x.p.price)}));
+  const sum = list => ({n: list.length, up: list.filter(x => x.move > 0).length, down: list.filter(x => x.move < 0).length, avg: list.length ? list.reduce((a, x) => a + x.move, 0) / list.length : 0});
+  const sg = v => (v > 0 ? "+" : "") + v, all = sum(rows);
+  const line = (label, x) => `<div class="qt qrow"><span class="qn"><b style="font-weight:650">${label}</b></span>${x.n ? `<span class="num">${x.n}</span><span class="num">${x.up}</span><span class="num">${x.down}</span><span class="num">${Math.round(x.up / x.n * 100)}%</span><span class="num ${x.avg > 0 ? "won" : x.avg < 0 ? "lost" : ""}">${sg(+x.avg.toFixed(1))}</span>` : `<span class="soft sm" style="grid-column:span 5">None yet</span>`}</div>`;
+  const latest = rows.slice().sort((a, b) => String(b.p.day + b.p.ko).localeCompare(String(a.p.day + a.p.ko))).slice(0, 10);
+  return `<div class="panel" id="pxpanel"><div class="row between wrap"><h2 class="h2">Did the price move our way?</h2><span class="soft sm">${all.n} picks with both prices</span></div>
+<span class="soft sm">The price when we picked against the last price before kick-off, for the same bet. If the last price is higher, the market came round to our side after we picked. Doing that again and again over a few hundred picks is the earliest honest sign of an edge. A few dozen picks prove nothing yet.</span>
+${OB.state !== "ready" ? `<span class="tag warn" style="align-self:flex-start">Loading the prices</span>` : !all.n ? `<span class="soft sm">No finished pick has both prices yet. Prices have been stored since 15 December.</span>` : `<div class="qtwrap"><div class="qt qhead xs soft"><span class="qn">Picks</span><span>Picks</span><span>Went up</span><span>Went down</span><span>Up share</span><span>Average move</span></div>
+${line("All picks", all)}${[["low", "Low risk"], ["bal", "Balanced"], ["risky", "Risky"]].map(([k, label]) => line(label, sum(rows.filter(x => x.p.level === k)))).join("")}</div>
+<div class="col" style="gap:0">${latest.map(x => `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">${x.p.pick}</b><span class="xs soft">${x.p.match}, ${dayLabel(x.p.day)}${x.p.result ? ", " + x.p.result.toLowerCase() : ""}</span></span><span class="num sm" style="flex:none;white-space:nowrap">${Math.round(x.p.price)} to ${Math.round(x.close)} <span class="${x.move > 0 ? "won" : x.move < 0 ? "lost" : "soft"}">${sg(x.move)}</span></span></div>`).join("")}</div>`}
+<span class="xs soft">Prices are out of 100. Only picks priced from the market itself are counted. A pick researched again close to kick-off has had less time to move.</span></div>`;
+}
 function viewOwner(){
   const head = `<a class="back" href="#picks">Back to picks</a>`;
   if (!ownerKey()) return `${head}<div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1><span class="soft">Only the owner can run research. Paste your owner key once on this device.</span></div>
@@ -1294,7 +1328,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 48</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 49</span></span></div>
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
@@ -1309,6 +1343,7 @@ ${ow.gmsg ? `<span class="tag bad" style="align-self:flex-start;white-space:norm
 <div class="row wrap" style="gap:10px"><button class="btn main" data-ow="runmanual" ${ow.busy ? "disabled" : ""}>Run the research for ${dayLabel(ow.date).toLowerCase() === "today" ? "today" : dayLabel(ow.date)}</button>${ow.fmsg ? `<span class="tag bad">${ow.fmsg}</span>` : ""}</div></div>
 ${learnPanels()}
 ${obPanel()}
+${pxPanel()}
 ${ow.learn && ow.learn.review ? reviewNumbers(ow.learn.review.stats) : ""}
 <div class="grid two"><div class="panel"><h2 class="h2">Results</h2><span class="soft sm">Finished games are checked by themselves twice an hour. This checks now.</span>
 <button class="btn" data-ow="grade" style="align-self:flex-start">Check results now</button>${ow.grade ? `<span class="sm">${ow.grade}</span>` : ""}</div>
