@@ -804,7 +804,11 @@ function liveNote(p, L){
 // ---------- warning signs for a bet in play ----------
 // What the side that can hurt the bet has done in the last ten minutes or so, from the feed's running counts of shots, shots inside the box,
 // shots on target, dangerous attacks and corners. It is shown for information and kept on record. It does not change the chance.
-const pressOf = p => { const b = legBase(p), P = b && PRESS[b.fixture]; return P && P.last && P.at && Date.now() - new Date(P.at).getTime() < 4 * 60000 ? P : null; };
+const pressOf = p => { const b = legBase(p), P = b && PRESS[b.fixture]; return P && (P.last || P.pi) && P.at && Date.now() - new Date(P.at).getTime() < 4 * 60000 ? P : null; };
+// The feed's pressure index, averaged over the last ten minutes for each side. The levels come from a look back over 308 finished games
+// (17 December): a side on 30 or more scored in the next ten minutes about 1 time in 5, on 45 or more about 1 in 4, a quiet side about 1 in 8.
+const piLevel = v => v >= 45 ? 2 : v >= 30 ? 1 : 0;
+const piWords = (name, v) => `${name} have been on top: pressure ${Math.round(v)} over the last ten minutes, where 9 is usual. Sides that far on top score in the next ten minutes about 1 time in ${v >= 45 ? 4 : 5}.`;
 const pressLevel = s => (s.box >= 3 || s.on >= 3 || s.sh >= 5 || (s.wo >= 1 && s.sh >= 2)) ? 2 : (s.box >= 2 || s.on >= 2 || s.sh >= 3 || s.co >= 3 || s.da >= 15) ? 1 : 0;
 const pressSum = (a, b) => { const o = {}; ["sh", "on", "box", "da", "co", "wo"].forEach(k => { o[k] = (a[k] || 0) + (b[k] || 0); }); return o; };
 const pressWords = s => { const inner = [s.box > 0 ? s.box + " inside the box" : "", s.on > 0 ? s.on + " on target" : ""].filter(Boolean).join(", "), out = [];
@@ -813,22 +817,27 @@ const pressWords = s => { const inner = [s.box > 0 ? s.box + " inside the box" :
 function signFor(p, L){
   const P = pressOf(p); if (!P || !L || L.ft || L.phase === "ET" || L.phase === "HT") return null;
   const b = legBase(p), [home, away] = teams(b), code = legCode(p), kind = p.isAlt ? code[0] : b.side, wins = legWins(p), tail = " in the last " + (P.win || 10) + " minutes";
-  const H = pressSum(P.last.H || {}, {}), A = pressSum(P.last.A || {}, {}), both = pressSum(H, A);
+  const last = P.last || {}, H = pressSum(last.H || {}, {}), A = pressSum(last.A || {}, {}), both = pressSum(H, A), pi = P.pi || null, seen = !!P.last;
   if (kind === "H" || kind === "A") {
     // The other side matters when a goal from it would leave the bet not winning. With a cushion of goals it does not.
-    const opp = kind === "H" ? A : H, name = kind === "H" ? away : home, hurts = kind === "H" ? !wins(L.h, L.a + 1) : !wins(L.h + 1, L.a), lvl = hurts ? pressLevel(opp) : 0;
-    return {lvl, text: lvl ? name + ": " + pressWords(opp) + tail + "." : hurts ? "Nothing building against this bet" + tail + "." : "A goal against would not lose this bet as it stands."};
+    const opp = kind === "H" ? A : H, name = kind === "H" ? away : home, hurts = kind === "H" ? !wins(L.h, L.a + 1) : !wins(L.h + 1, L.a), shots = hurts && seen ? pressLevel(opp) : 0;
+    const pv = pi ? (kind === "H" ? pi.A : pi.H) : null, plv = hurts && pv != null ? piLevel(pv) : 0, lvl = Math.max(shots, plv);
+    if (!hurts) return {lvl: 0, text: "A goal against would not lose this bet as it stands."};
+    if (!lvl) return seen || pi ? {lvl: 0, text: "Nothing building against this bet" + tail + (pv != null ? ". " + name + "'s pressure is " + Math.round(pv) + ", where 9 is usual" : "") + "."} : null;
+    return {lvl, text: (shots ? name + ": " + pressWords(opp) + tail + ". " : "") + (plv ? piWords(name, pv) : pv != null && shots ? "Their pressure index is " + Math.round(pv) + ", where 9 is usual." : "")};
   }
   if (kind === "O") {
-    if (wins(L.h, L.a)) return null;
+    if (wins(L.h, L.a) || !seen) return null;
     const quiet = both.sh <= 1, level = L.h === L.a, lvl = quiet && level && L.min >= 60 ? 2 : (quiet && L.min >= 55) || (level && L.min >= 70) ? 1 : 0;
     const said = (both.sh ? both.sh + " shot" + (both.sh === 1 ? "" : "s") : "No shots") + " between the two sides" + tail + ".";
-    return {lvl, text: (quiet && lvl ? "Gone quiet. " : "") + said + (level && L.min >= 60 && lvl ? " Scores level late on, when games see slightly fewer goals." : "")};
+    const flat = pi && pi.H < 5 && pi.A < 5 ? " Neither side is building pressure." : pi && Math.max(pi.H, pi.A) >= 30 ? " " + (pi.H >= pi.A ? home : away) + " are pressing, which helps a bet that needs goals." : "";
+    return {lvl, text: (quiet && lvl ? "Gone quiet. " : "") + said + (level && L.min >= 60 && lvl ? " Scores level late on, when games see slightly fewer goals." : "") + flat};
   }
   if (kind === "U") {
     if (!wins(L.h, L.a)) return null;
-    const lvl = pressLevel(both);
-    return {lvl, text: lvl ? "Both sides: " + pressWords(both) + tail + "." : "Few chances" + tail + "."};
+    const top = pi ? Math.max(pi.H, pi.A) : null, plv = top != null ? piLevel(top) : 0, shots = seen ? pressLevel(both) : 0, lvl = Math.max(shots, plv);
+    if (!lvl) return seen || pi ? {lvl: 0, text: "Few chances" + tail + "."} : null;
+    return {lvl, text: (shots ? "Both sides: " + pressWords(both) + tail + ". " : "") + (plv ? piWords(pi.H >= pi.A ? home : away, top) : "")};
   }
   return null;
 }
@@ -923,7 +932,7 @@ ${heavy ? `<div class="panel" style="border-color:var(--price);gap:4px"><b style
 ${ownerKey() && open.some(b => b.playing) ? `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">AI view on bets in play: ${aiOn() ? "on" : "off"}</b><span class="xs soft">Owner only. While this page is open, the AI looks at each live bet when the score changes, with a web search. Each look costs a few cents of AI credit.</span></span><button class="btn" data-aitoggle="1" style="flex:none">${aiOn() ? "Turn off" : "Turn on"}</button></div>` : ""}
 ${open.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Open (${open.length})</h2>${open.some(b => b.stake) ? `<span class="soft sm">${money(open.reduce((t, b) => t + (b.stake || 0), 0))} staked on them</span>` : ""}</div><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
 ${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
-<span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Calm, Watch and Warning come from shots and corners in the last ten minutes: they are shown for information and do not change the numbers yet. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
+<span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Calm, Watch and Warning come from shots and corners in the last ten minutes and from the pressure index, a minute-by-minute measure of which side is on top. In 308 finished games a side with very high pressure scored in the next ten minutes about 1 time in 4, a quiet side about 1 time in 8. The signs are shown for information and do not change the numbers. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
 }
 /* ----- Our view of a bet you build: a risk level, take it or not with the reasons, and a stake. Fixed rules, the same for everyone, no AI call. ----- */
 function adviceOf(legs){
@@ -1407,7 +1416,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 51</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 52</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
