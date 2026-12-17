@@ -88,6 +88,18 @@ a{color:inherit}
 .whybtn[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg)}
 .foldbar+.why{border-top:0;padding-top:4px}
 .kogrp{display:flex;align-items:baseline;gap:10px;padding:10px 2px 0}.kogrp b{font-size:18px}
+.lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lv{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
+.lv i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
+.lv .num{font-weight:600;opacity:.8}
+.lv[aria-pressed="true"] i{background:currentColor}
+.lv.low[aria-pressed="true"]{background:var(--low-bg);color:var(--low);border-color:transparent}.lv.bal[aria-pressed="true"]{background:var(--bal-bg);color:var(--bal);border-color:transparent}.lv.risky[aria-pressed="true"]{background:var(--risky-bg);color:var(--risky);border-color:transparent}.lv.long[aria-pressed="true"]{background:var(--long-bg);color:var(--long);border-color:transparent}
+.lv[aria-pressed="false"]{text-decoration:line-through;text-decoration-color:var(--edge)}
+.lv:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.rnote{grid-column:1/-1;font-size:14px;line-height:1.45;padding:10px 12px;border-radius:10px;background:var(--long-bg);color:var(--ink)}
+.rnote b{font-weight:650;color:var(--long)}
+.opening{gap:10px;border-left:4px solid var(--long)}
+.onums{display:flex;gap:28px;flex-wrap:wrap}.onums .big{font-size:26px;font-weight:700;line-height:1.1}
 .sortby{display:flex;align-items:center;gap:10px}.sortby select{height:40px;max-width:100%;padding:0 34px 0 12px;border-radius:10px;border:1px solid var(--edge);background:var(--sheet);font:inherit;font-size:14px;font-weight:600;color:inherit}
 .fix .pk{font-size:21px;line-height:1.15}
 .star{color:var(--pitch)}
@@ -424,7 +436,7 @@ async function loadRemote(quiet){
         plain: r.plain, why: r.why, risk: r.risk, fans: r.fans, result: r.result, score: r.score, status: raw.status, error: r.error, updated: raw.updated_at, fixture: raw.fixture_id};
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
-      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","cagey"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff}; o.rawPick = raw.pick || "";
       return tidy(o);
@@ -478,7 +490,7 @@ function badges(p){ const [h, a] = teams(p); return `<span class="row" style="ga
 const BIG = /\b(real madrid|barcelona|atletico madrid|bayern|dortmund|leverkusen|paris saint germain|psg|marseille|manchester city|manchester united|liverpool|arsenal|chelsea|tottenham|newcastle|juventus|inter|internazionale|milan|napoli|roma|galatasaray|fenerbahce|besiktas|ajax|psv|feyenoord|benfica|porto|sporting cp|sporting lisbon|celtic|rangers)\b/;
 const plainName = t => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ı/g, "i").replace(/[^a-z0-9 ]/g, " ").replace(/\b(fc|cf|ac|sc|de)\b/g, " ").replace(/\s+/g, " ").trim();
 const isBig = p => BIG.test(plainName((p.raw && p.raw.match) || p.match));
-const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /resting/.test(t) ? "stronger side resting players" : /out of form/.test(t) ? "team out of form" : /tired/.test(t) ? "team tired or rotating" : /reason to win/.test(t) ? "little to play for" : /confidence/.test(t) ? "team low on confidence" : /strong enough/.test(t) ? "not a strong enough favourite" : /long shot/.test(t) ? "too much of a long shot" : /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "not enough information" : /not checked/.test(t) ? "no price found" : "passed"; };
+const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /resting/.test(t) ? "stronger side resting players" : /out of form/.test(t) ? "team out of form" : /tired/.test(t) ? "team tired or rotating" : /reason to win/.test(t) ? "little to play for" : /confidence/.test(t) ? "team low on confidence" : /strong enough/.test(t) ? "not a strong enough favourite" : /long shot/.test(t) ? "too much of a long shot" : /cagey/.test(t) ? "a cagey game, and no bet on it pays" : /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "not enough information" : /not checked/.test(t) ? "no price found" : "passed"; };
 // A game the engine researched and passed on still has a full card. This turns it into something the page can draw, marked as no bet.
 // An early look made before any bookmaker price is out: shown as the way the research leans, clearly marked, not as a bet.
 const earlyLean = p => p && p.early && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.chance >= 55 && whyNot(p) === "no price found" ? Object.assign({}, p, {pick: p.lean, noprice: true, verdict: null}) : null;
@@ -634,6 +646,39 @@ function proof(p){
 const earlyNote = p => `<span class="earlynote"><b>Early look.</b> ${p && p.noprice ? "No bookmaker price is out yet, so this is the way the research leans, not a bet. " : ""}Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
 // Which cards have their reasons open, how the list is ordered and whether the slip is open: kept across the page redrawing itself.
 const openWhy = new Set(); let picksSort = ["ko", "likely", "value"].includes(load("fp_sort", "")) ? load("fp_sort", "") : "ours", slipOpen = false;
+// The risk levels the visitor wants to see on the Picks page. Kept on the device. All four are on to start with.
+const ALL_LV = () => new Set(LEVELS.map(l => l[0]));
+let picksLv = (() => { const a = load("fp_lv", null), s = new Set((Array.isArray(a) ? a : []).filter(k => LEVELS.some(l => l[0] === k))); return s.size ? s : ALL_LV(); })();
+const lvAll = () => picksLv.size === LEVELS.length;
+// Our own order puts league games in the top divisions (and European and international games) first, then domestic cup games, then second divisions.
+// The owner's wish: a cup tie against a small club does not go above a top-flight league game, and the higher division comes first.
+const tierOf = p => { const l = (p.raw && p.raw.league) || p.league || ""; return /championship|la ?liga 2|segunda|serie b|2\. ?bundesliga|ligue 2|eerste|league (one|two)/i.test(l) ? 2 : /cup|copa|coupe|coppa|pokal|ta[çc]a|beker/i.test(l) && !/world cup|club world/i.test(l) ? 1 : 0; };
+// A long shot with a reason: a side to win at under 55% that clearly needs the result more than its opponent, at a price that pays.
+// It is either the pick itself (kind "reason") or noted beside the main pick on the same game.
+const reasonTeam = p => teams(p)[p.reason[0] === "H" ? 0 : 1];
+const dot = t => t ? " " + String(t).trim().replace(/([^.!?])$/, "$1.") : "";
+function reasonNote(p){
+  if (!p.reason || p.result) return "";
+  const why = dot(p.need && p.need.why);
+  return p.kind === "reason" ? `<span class="rnote"><b>A long shot with a reason.</b>${why} Stake a quarter of your usual.</span>`
+    : p.nobet ? "" : `<span class="rnote"><b>Long shot on this game: ${reasonTeam(p)} to win.</b> Our chance ${Math.round(p.reason[1])}%, price ${Math.round(p.reason[2])}%.${why} A quarter of your usual stake.</span>`;
+}
+// IN PLAY. An opening is a game being played now in which the side the research said needs the result more is level or one goal down
+// before the 75th minute, with eleven men. We give our chance of it winning from here and the price it is worth buying under.
+// We do not show a live price: it moves in seconds and ours would be late, so the visitor checks it.
+function openings(){
+  return DATA.picks.filter(p => p.need && p.probs && p.goals && p.fixture && !p.result && started(p) && LIVE[p.fixture]).map(p => {
+    const L = LIVE[p.fixture], s = p.need.side; if (L.ft || L.h == null || L.a == null || !/^(1H|HT|2H)$/.test(L.phase || "")) return null;
+    const diff = s === "H" ? L.h - L.a : L.a - L.h, reds = (L.reds && L.reds[s]) || 0; if (diff > 0 || diff < -1 || reds || (L.phase === "2H" && L.min > 75)) return null;
+    const c = liveChance({side: s, margin: 1, probs: p.probs, goals: p.goals}, L); if (c == null || c < 8) return null;
+    return {p, L, s, c: Math.round(c), under: Math.max(1, Math.round(c) - 3), team: teams(p)[s === "H" ? 0 : 1]};
+  }).filter(Boolean).sort((a, b) => b.c - a.c);
+}
+const openingCard = o => { const [h, a] = teams(o.p);
+  return `<div class="panel opening"><span class="row between" style="gap:12px;align-items:baseline"><b style="font-weight:650">${h} ${o.L.h}-${o.L.a} ${a}</b><span class="num soft sm">${o.L.phase === "HT" ? "Half time" : o.L.min + " mins"}</span></span>
+<span><b>${o.team}</b> need this more.${dot(o.p.need.why)}</span>
+<span class="onums"><span class="col" style="gap:2px"><span class="soft xs">Our chance they win from here</span><b class="num big">${o.c}%</b></span><span class="col" style="gap:2px"><span class="soft xs">Worth buying only under</span><b class="num big">${o.under}%</b></span></span>
+<span class="xs soft">A quarter of your usual stake. The price moves in seconds, so check the live price yourself before you buy. Above ${o.under}%, leave it.</span></div>`; };
 function fixture(p){
   // + Add stays on a game that has kicked off, until it has a result, so a bet placed before kick-off can still be saved and tracked. The other bets on that game are offered only before kick-off.
   const can = canAdd(p), playing = !can && !p.nobet && !p.result && !p.early && p.day >= TODAY && started(p), mine = (can || playing) && betOf(p.id), on = own.includes(p.id);
@@ -646,7 +691,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${kt(p)}</span>
 <span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " : "Leaned ") + p.pick : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${kt(p)}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${status(p)}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${p.early && !p.result ? earlyNote(p) : ""}${fold}</div>`;
+<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${reasonNote(p)}${xiNote(p)}${p.early && !p.result ? earlyNote(p) : ""}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -683,12 +728,15 @@ function viewPicks(){
   const bigPassed = (past ? [] : passedOn(day).filter(p => isBig(p) && !earlyLean(p)).map(passedCard).filter(p => p && !overdue(p))).concat(leans);
   const over = past ? [] : mine.filter(p => p.result && !p.pulled), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && !p.pulled && overdue(p));
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
-  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
-  const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
-  if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets an early look first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
+  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), recN = all.filter(starred).length, base = picksTab === "rec" ? all.filter(starred) : all, lvN = k => base.filter(p => !p.nobet && p.level === k).length, showing = lvAll() ? base : base.filter(p => !p.nobet && picksLv.has(p.level));
+  const ops = past || day !== TODAY ? [] : openings(), liveTab = picksTab === "live" && !past && day === TODAY;
+  const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || tierOf(a) - tierOf(b) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
+  if (liveTab) body = ops.length ? ops.map(openingCard).join("") : `<div class="panel" style="align-items:flex-start"><h2 class="h2">No openings right now</h2><p class="soft">One shows here while a game is being played, when a side with a real reason to win is level or a goal down before the 75th minute, with eleven men. We give our chance from there and the price it is worth buying under. You check the live price.</p></div>`;
+  else if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets an early look first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
   else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${!over.length && dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
+  else if (!showing.length && !lvAll() && base.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">No picks at ${picksLv.size > 1 ? "these levels" : "this level"}</h2><p class="soft">Risky and long-shot picks only go up when a side has a real reason to win and the price pays for the risk, so some days have none.</p><button class="btn" data-lv="all">Show all levels</button></div>`;
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
   else {
     const gap = p => (p.chance || 0) - (p.price || 0), last = p => (p.nobet ? 1 : 0) + (started(p) ? 2 : 0);
@@ -703,9 +751,10 @@ function viewPicks(){
 ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">today so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
-${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
-${!past && showing.length > 2 ? `<label class="sortby"><span class="soft sm">Order</span><select data-sort="1" aria-label="Order of the list">${[["ours", "Big games and best picks first"], ["ko", "By kick-off time"], ["likely", "Likeliest to win first"], ["value", "Best price for the chance first"]].map(([k, t]) => `<option value="${k}"${picksSort === k ? " selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
-${!past && showing.some(canAdd) ? (own.length ? "" : `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>`) : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">These games have kicked off. Tap + Add on a bet you placed before kick-off, save it, and My bets tracks it live.</span>` : ""}
+${!past && (all.length || ops.length || liveTab) ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button>${day === TODAY ? `<button class="day" role="tab" data-pview="live" aria-pressed="${liveTab}">In play${ops.length ? " (" + ops.length + ")" : ""}</button>` : ""}</div>` : ""}
+${!past && !liveTab && base.some(p => !p.nobet) ? `<div class="lvbar" role="group" aria-label="Risk levels to show"><span class="soft sm">Show</span>${LEVELS.map(([k, name]) => `<button class="lv ${k}" data-lv="${k}" aria-pressed="${picksLv.has(k)}"><i></i>${name}<span class="num">${lvN(k)}</span></button>`).join("")}${lvAll() ? "" : `<button class="more" data-lv="all" style="min-height:40px">All levels</button>`}</div>` : ""}
+${!past && !liveTab && showing.length > 1 ? `<label class="sortby"><span class="soft sm">Order</span><select data-sort="1" aria-label="Order of the list">${[["ours", "Top-division league games first"], ["ko", "By kick-off time"], ["likely", "Likeliest to win first"], ["value", "Best price for the chance first"]].map(([k, t]) => `<option value="${k}"${picksSort === k ? " selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+${liveTab ? "" : !past && showing.some(canAdd) ? (own.length ? "" : `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>`) : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">These games have kicked off. Tap + Add on a bet you placed before kick-off, save it, and My bets tracks it live.</span>` : ""}
 <div class="list">${body}</div>
 ${over.length || due.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Finished ${day === TODAY ? "today" : "that day"}: ${overWon} won, ${over.length - overWon} lost${due.length ? ", " + due.length + (due.length > 1 ? " results" : " result") + " due" : ""}</h2><a class="go" href="#record">Full record</a></div><div class="panel" style="gap:0">${over.slice().sort((a, b) => (a.result === "Won" ? 0 : 1) - (b.result === "Won" ? 0 : 1) || levelRank(a.level) - levelRank(b.level)).concat(due).map(doneLine).join("")}</div>${due.length ? `<span class="soft sm">A result is marked once the game is fully over. A cup game that goes to extra time or penalties takes longer, but the bet is still settled on the score after 90 minutes.</span>` : ""}</div>` : ""}
 ${past ? "" : slip()}
@@ -780,7 +829,7 @@ const legWins = p => p.isAlt ? ((i, j) => altWins(legCode(p), i, j)) : ((i, j) =
 function liveIds(){
   const s = new Set();
   Object.keys(load("fp_bets", {})).forEach(k => { const v = betOf(k); ((v && v.ids) || [k]).forEach(id => { const p = legOf(id), b = p && legBase(p); if (b && b.fixture && !b.result && koAt(b) <= Date.now() + 5 * 60000) s.add(b.fixture); }); });
-  DATA.picks.forEach(p => { if (p.day === TODAY && p.fixture && !p.result && ready(p) && started(p)) s.add(p.fixture); });
+  DATA.picks.forEach(p => { if (p.day === TODAY && p.fixture && !p.result && (ready(p) || p.need) && started(p) && !overdue(p)) s.add(p.fixture); });
   // From 80 minutes before kick-off the confirmed line-ups are looked for, on picks and on the games we passed on.
   DATA.picks.forEach(p => { if (p.day === TODAY && p.fixture && !p.result && p.probs && !started(p) && koAt(p) <= Date.now() + 80 * 60000) s.add(p.fixture); });
   return [...s];
@@ -965,7 +1014,7 @@ function adviceOf(legs){
   if (chance < 35) why.push(`By our numbers it loses about ${Math.min(9, Math.round((100 - chance) / 10))} times in 10.`);
   if (chance + 2 < price) why.push(`The price asks for more than our chance: we make it ${Math.round(chance)}%, the price is ${Math.round(price)}%.`);
   const take = !why.length, small = take && level !== "low" && level !== "bal";
-  const part = !take ? 0.25 : n > 1 ? (level === "low" ? 1 : level === "bal" ? 0.5 : 0.25) : (level === "low" || level === "bal" ? 1 : level === "risky" ? 0.5 : 0.25);
+  const part = !take ? 0.25 : n > 1 ? (level === "low" ? 1 : level === "bal" ? 0.5 : 0.25) : (level === "low" || level === "bal" ? 1 : level === "risky" && !legs.some(p => (main(p) || {}).kind === "reason") ? 0.5 : 0.25);
   const bank = parseFloat(load("fp_bank", "")) || 0, unit = bank > 0 ? Math.max(1, Math.round(bank / 100)) : 0, sum = unit ? Math.max(1, Math.round(unit * part)) : 0;
   const words = part === 1 ? "your usual flat stake" : part === 0.5 ? "half your usual stake" : "a quarter of your usual stake";
   return {n, chance, price, level, take, why, part, unit, sum, stake: unit ? money(sum) + (part === 1 ? ", which is 1% of your budget" : part === 0.5 ? ", half your usual " + money(unit) : ", a quarter of your usual " + money(unit)) : words,
@@ -1118,6 +1167,13 @@ ${runPost(share(h), need, title)}
 <div class="col" style="gap:0"><span class="rhead">Levels added together</span><div class="col" style="gap:0">${SUMS.map(sum).join("")}</div></div></div>` : `<span class="soft">${none || "None finished yet"}</span>`}</div>`;
 }
 // The record league by league. The top league is the one a level stake has made the most on, among leagues with five results or more.
+// Long shots with a reason have a line of their own, so they cannot hide behind the goals picks. Both kinds are counted: the ones that
+// were the pick, and the ones noted beside another pick on the same game.
+function recReason(){
+  const rows = DATA.picks.filter(p => p.reason && /^\d+-\d+$/.test(p.score || "")), n = rows.length;
+  const won = rows.filter(p => { const [h, a] = p.score.split("-").map(Number); return p.reason[0] === "H" ? h > a : a > h; }), px = n ? rows.reduce((t, p) => t + p.reason[2], 0) / n : 0, net = won.reduce((t, p) => t + 100 / p.reason[2] - 1, 0) - (n - won.length);
+  return `<div class="panel" style="gap:4px"><b style="font-weight:650">Long shots with a reason${n ? ": " + won.length + " won out of " + n : ""}</b><span class="soft sm">${n ? "Average price " + Math.round(px) + "%. At one stake each: " + (net >= 0 ? "+" : "−") + Math.abs(net).toFixed(2) + " stakes. " + (n < 30 ? "Too few to judge: we look again at 30. " : "") : "None has finished yet. "}A side to win at under 55% that clearly needed the result more than its opponent, at a price that paid. Started 18 December.</span></div>`;
+}
 function recLeagues(l){
   const by = {}; for (const p of l) { const k = p.league || "Other"; (by[k] = by[k] || []).push(p); }
   const made = x => x.reduce((a, p) => a + (p.result === "Won" ? (100 - p.price) / p.price : -1), 0);
@@ -1143,7 +1199,7 @@ ${recTabs(combos, "record")}
 <div class="seg" role="tablist"><button class="day" role="tab" data-span="all" aria-pressed="${!today}">Since launch</button>${wk.map(d => `<button class="day" role="tab" data-span="${d}" aria-pressed="${one === d}">${d === TODAY ? "Today" : toDate(d).toLocaleDateString("en-GB", {weekday:"short"})}</button>`).join("")}</div>
 ${combos ? recBlock("Combos", C, TODAY < COMBO_FROM ? "Counting starts on " + longDay(COMBO_FROM) + "." : today ? (isT ? "No combo has finished today yet" : "No combo finished on " + dayName) : "", false, true) : recBlock("Singles", S, today ? (!isT ? "No single finished on " + dayName : leftS ? "No single has finished today yet. " + leftS + " still to play." : "No singles today") : "", true, true)}
 ${!combos ? (() => { const w = DATA.picks.filter(p => ready(p) && p.pulled && (!one || p.day === one) && p.day <= TODAY), done = w.filter(p => p.result), won = done.filter(p => p.result === "Won").length; return w.length ? `<div class="panel" style="gap:4px"><b style="font-weight:650">Withdrawn before kick-off: ${w.length}</b><span class="soft sm">Picks on a side to win that we took back when the confirmed line-up left out four or more of its usual eleven. They are not counted above.${done.length ? " Of the " + done.length + " that have finished, " + won + " would have won and " + (done.length - won) + " would have lost." : ""}</span></div>` : ""; })() : ""}
-${!combos && !today ? recLeagues(S) : ""}
+${!combos && !today ? recLeagues(S) + recReason() : ""}
 <p class="xs soft" style="max-width:820px">How to read it. The green run is the share that won. The amber post is the average bookmaker price of those bets, which is the share that has to win to break even. Green past the post means the bets beat their prices. A figure in grey rests on fewer than 10 results, too few to judge.${combos ? " Combos are counted from " + longDay(COMBO_FROM) + " and are rebuilt from each day's full list of picks." : ""}</p>
 ${listDay ? `<h2 class="h2" style="padding-top:6px">${listDay === TODAY ? "Today" : listDay === yd ? "Yesterday" : dayName}, one by one</h2>` + (combos ? comboResults(listDay) : dayResults(listDay, "all", true)) : ""}
 <a class="quiet" href="#history${combos ? "-combos" : ""}">Past 7 days</a>`;
@@ -1172,7 +1228,10 @@ ${line("★ Recommended", "We think the price is fair or better. A pick without 
 ${line("Good price, Slight edge, Fair price", "How our chance compares with the price. All three get a star. Price a bit high and Price too high do not.")}
 ${line("The number after the verdict", "Fair price +2 means our chance is 2 points above the price. It is the number the engine picks on.")}
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
-${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more. Anything we give less than a 55% chance. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
+${line("Long shots with a reason", "A Risky or Long shot pick is a side to win at under 55%. It only goes up when that side clearly needs the result more than its opponent, which is safe, through or resting players, and the price pays for the risk. It has its own line on the Record. Stake a quarter of your usual.")}
+${line("Cagey games", "A game likely to be closed and settled late by one goal. We do not pick a side to win or a high goals line in one. Now and then we take under 2.5 or under 3.5 goals where the numbers beat the price.")}
+${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
+${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
 ${line("Line-up warning", "From about an hour before kick-off the confirmed elevens are read, and read again until kick-off. A pick always stands and always counts. It gets a red warning only when the side we picked is without three or more regulars we expected to start, and clearly more than its opponent. Players we already expected to be out do not count: they were in our chance and in the price.")}
 ${line("Sources", "Each finding names where it came from. Club and league sites, a manager's own words, news agencies and established outlets count in full. Fan sites, rumour pages and social posts count only when a second source confirms them.")}
 ${line("Early look", "Researched days ahead, before team news is out. It may change, and it cannot be added yet.")}</div>`)}
@@ -1442,7 +1501,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 60</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 61</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1555,7 +1614,7 @@ const ownBy = {};
 document.addEventListener("click", e => {
   const sm = e.target.closest("[data-why]"); if (sm) { const id = sm.dataset.why; if (openWhy.has(id)) openWhy.delete(id); else openWhy.add(id); render(); return; }
   const card = e.target.closest("[data-go]"); if (card && !e.target.closest("a,button,input,label,select,summary")) { location.hash = "#" + card.dataset.go; return; }
-  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
+  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-lv],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
   if (t.dataset.ailive) { aiLive(betState(t.dataset.ailive), true); return; }
   if (t.dataset.aitoggle) { save("fp_ai_live", !aiOn()); render(); if (aiOn()) aiSweep(); return; }
   if (t.dataset.span) { recSpan = t.dataset.span; render(); return; }
@@ -1586,6 +1645,7 @@ document.addEventListener("click", e => {
   if (t.dataset.rec) recLevel = t.dataset.rec;
   else if (t.dataset.ctab) comboTab = t.dataset.ctab;
   else if (t.dataset.pview) picksTab = t.dataset.pview;
+  else if (t.dataset.lv) { const k = t.dataset.lv; if (k === "all") picksLv = ALL_LV(); else { if (picksLv.has(k)) picksLv.delete(k); else picksLv.add(k); if (!picksLv.size) picksLv = ALL_LV(); } save("fp_lv", [...picksLv]); }
   else if (t.dataset.group) { const names = (DATA.leagues.find(g => g[0] === t.dataset.group) || [0, []])[1], on = names.some(leagueOn), l = myLeagues() || {}; names.forEach(n => l[n] = !on); save("fp_leagues", l); }
   else if (t.dataset.day) { ownBy[day] = own; day = t.dataset.day; own = ownBy[day] || []; }
   else if (t.dataset.ptab) pickTab = t.dataset.ptab;
