@@ -42,6 +42,8 @@ a{color:inherit}
 .ctl.safe{gap:7px}
 .rsplit{align-items:start}
 @media(max-width:900px){.ctl.safe{width:40px;padding:0;justify-content:center}.ctl.safe .lbl{display:none}}
+.ctl.lg svg{display:none}
+@media(max-width:480px){.bar{gap:6px;padding:10px 14px}.bar:has(#ownerbtn:not([hidden])) .ctl.lg{width:40px;padding:0;justify-content:center}.bar:has(#ownerbtn:not([hidden])) .ctl.lg svg{display:block}.bar:has(#ownerbtn:not([hidden])) .ctl.lg .lbl{display:none}}
 .ctl{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--edge);background:var(--sheet);font-size:14px;font-weight:600;display:inline-flex;align-items:center;text-decoration:none}
 .foot{position:sticky;bottom:0;z-index:3;display:flex;background:var(--paper);border-top:1px solid var(--rule)}
 .foot a{flex:1;height:56px;display:flex;align-items:center;justify-content:center}
@@ -78,7 +80,15 @@ a{color:inherit}
 .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:baseline}
 /* fixture rows */
 .fix{display:grid;grid-template-columns:1fr;gap:12px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule);text-decoration:none}
-.fix .teams{font-size:14px;color:var(--soft)}
+.fix .teams{font-size:14px;line-height:1.35;color:var(--soft)}.fix .teams b{color:var(--ink);font-weight:650}
+.fix.pass{background:transparent}.fix.pass .pk{font-size:17px;color:var(--soft)}
+.foldbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-4px 0 -8px;padding-top:4px;border-top:1px solid var(--rule)}
+.more.whybtn{min-height:40px;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;text-align:left}
+.whybtn::after{content:"";flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.whybtn[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg)}
+.foldbar+.why{border-top:0;padding-top:4px}
+.kogrp{display:flex;align-items:baseline;gap:10px;padding:10px 2px 0}.kogrp b{font-size:18px}
+.sortby{display:flex;align-items:center;gap:10px}.sortby select{height:40px;max-width:100%;padding:0 34px 0 12px;border-radius:10px;border:1px solid var(--edge);background:var(--sheet);font:inherit;font-size:14px;font-weight:600;color:inherit}
 .fix .pk{font-size:21px;line-height:1.15}
 .star{color:var(--pitch)}
 .fix .side{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -161,6 +171,9 @@ details.advice[open] summary{margin-bottom:2px}
 .slipmult{font-size:30px;line-height:1;color:var(--pitch)}
 .slipret{margin-left:auto;font-weight:650}
 .betmult{font-size:18px;color:var(--pitch)}
+.slip.mini{padding:0;gap:0;overflow:hidden}
+.slipbar{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 16px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.slipsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.slipgo{font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 .slip{position:sticky;bottom:68px;z-index:2;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;background:var(--sheet);border:1px solid var(--ink);box-shadow:0 10px 28px rgba(0,0,0,.16)}
 .quiet{align-self:flex-start;padding:12px 0;font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 .find{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
@@ -254,7 +267,7 @@ details.advice[open] summary{margin-bottom:2px}
 <nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 <button class="ctl icon" data-theme-toggle="1" id="themebtn" aria-label="Switch between light and dark"></button>
 <a class="ctl safe" href="#guide" aria-label="How it works" title="How it works"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span class="lbl">How it works</span></a>
-<a class="ctl" href="#leagues">Leagues</a>
+<a class="ctl lg" href="#leagues" aria-label="Leagues" title="Leagues"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="lbl">Leagues</span></a>
 <a class="ctl safe" href="#safe" aria-label="Bet safely" title="Bet safely"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-2.9 8.3-7 10-4.100-1.7-7-5.400-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="lbl">Bet safely</span></a>
 <a class="ctl" href="#owner" id="ownerbtn" hidden>Owner</a>
 </header>
@@ -470,7 +483,10 @@ const starred = p => ready(p) && !p.nobet && !!p.verdict && (p.verdict[0] === "g
 const star = p => starred(p) ? `<span class="star" title="Recommended" aria-label="Recommended">★</span> ` : "";
 // The score of a game being played, from the live store: "53' 3-0", "Half time 1-0", or the 90-minute score once that is known.
 const scoreNow = p => { const L = !p.result && p.fixture ? LIVE[p.fixture] : null; return L && L.h != null && L.a != null ? `<span class="tag plain">${L.ft ? "90 mins" : L.phase === "HT" ? "Half time" : (L.min != null ? L.min + "'" : "")} ${L.h}-${L.a}</span>` : ""; };
-const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>${scoreNow(p)}` : (p.early ? `<span class="tag early">Early look</span>` : "") + (p.noprice ? `<span class="tag plain">No price yet</span>` : "") + (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}</span>` : "");
+const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>${scoreNow(p)}` : (p.early ? `<span class="tag early">Early look</span>` : "") + (p.noprice ? `<span class="tag plain">No price yet</span>` : "") + (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}${edgeTxt(p)}</span>` : "");
+// How far our chance stands above the price, in points: the number the engine chooses a bet on.
+const edgeOf = p => p && !p.nobet && !p.noprice && p.chance != null && p.price != null ? Math.round(p.chance) - Math.round(p.price) : null;
+const edgeTxt = p => { const e = edgeOf(p); return e ? ` <span class="num">${e > 0 ? "+" : "−"}${Math.abs(e)}</span>` : ""; };
 function gauge(chance, price){
   const c = Math.max(2, Math.min(100, chance));
   if (price == null) return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, no price yet"><div class="track"></div><div class="fill" style="width:${c}%"></div></div>`;
@@ -600,15 +616,21 @@ function proof(p){
 }
 // An early look is the full research run days ahead, before team news is out. It is replaced by a fresh run once the game is near.
 const earlyNote = p => `<span class="earlynote"><b>Early look.</b> ${p && p.noprice ? "No bookmaker price is out yet, so this is the way the research leans, not a bet. " : ""}Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
+// Which cards have their reasons open, how the list is ordered and whether the slip is open: kept across the page redrawing itself.
+const openWhy = new Set(); let picksSort = ["ko", "likely", "value"].includes(load("fp_sort", "")) ? load("fp_sort", "") : "ours", slipOpen = false;
 function fixture(p){
   // + Add stays on a game that has kicked off, until it has a result, so a bet placed before kick-off can still be saved and tracked. The other bets on that game are offered only before kick-off.
   const can = canAdd(p), playing = !can && !p.nobet && !p.result && !p.early && p.day >= TODAY && started(p), mine = (can || playing) && betOf(p.id), on = own.includes(p.id);
   const also = can ? alts(p).filter(a => !a.ours && a.code !== "D" && a.chance >= 55 && a.chance <= 93).slice(0, 2) : [];
-  return `<div class="fix" data-go="pick-${p.id}">
+  // The side we picked is the one in bold. The reasons and the other bets fold away, so a day of picks can be read at a glance.
+  const [h, a] = teams(p), game = p.side === "H" && a ? `<b>${h}</b> v ${a}` : p.side === "A" && a ? `${h} v <b>${a}</b>` : p.match, why = proof(p);
+  const isOpen = openWhy.has(p.id), has = !!(why || also.length);
+  const fold = `<span class="foldbar">${has ? `<button class="more whybtn" data-why="${p.id}" aria-expanded="${isOpen}">${p.nobet ? "Why no bet" : "Why this bet"}</button>` : "<span></span>"}<a class="go" href="#pick-${p.id}">Full analysis</a></span>${has && isOpen ? `${why}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on this game, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}` : ""}`;
+  return `<div class="fix${p.nobet ? " pass" : ""}" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${p.ko}</span>
-<span class="col" style="gap:6px"><span class="pk wide">${star(p)}${p.pick}</span><span class="row teams" style="gap:8px;flex-wrap:wrap">${badges(p)}<span>${p.match}</span><span data-narrow="1">${p.ko}</span></span></span>
+<span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? "Leaned " + p.pick : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${p.ko}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side">${chip(p.level)}${status(p)}<a class="go" href="#pick-${p.id}">Full analysis</a>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${proof(p)}${xiNote(p)}${p.early && !p.result ? earlyNote(p) : ""}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on ${p.match}, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}</div>`;
+<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${status(p)}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${p.early && !p.result ? earlyNote(p) : ""}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -624,7 +646,7 @@ function noBets(d){
   if (!list.length) return "";
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Looked at, no bet</h2><span class="soft sm">${list.length} other game${list.length > 1 ? "s" : ""} the engine researched and passed on, with the reason.</span></div>
-<div class="panel" style="gap:0">${list.map(p => `<div class="line"><span class="col" style="gap:2px"><b style="font-weight:650">${p.match}</b><span class="soft sm">${p.ko ? p.ko + ", " : ""}leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span><span class="soft sm" style="text-align:right;white-space:nowrap">${p.early ? "Early look: " + whyNot(p) : cap(whyNot(p))}</span></div>`).join("")}</div></div>`;
+<div class="panel" style="gap:0">${list.map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:3px;min-width:0;flex:1"><span class="row between" style="gap:12px;align-items:baseline"><b style="font-weight:650">${p.match}</b><span class="num soft sm">${p.ko || ""}</span></span><span class="sm">${p.early ? "Early look: " + whyNot(p) : cap(whyNot(p))}</span><span class="soft xs">Leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span></a>`).join("")}</div></div>`;
 }
 let picksTab = "all";
 // One finished (or past) pick as a line: the bet, the game with its score, the level, and Won or Lost.
@@ -652,7 +674,13 @@ function viewPicks(){
   else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${!over.length && dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
-  else body = showing.slice().sort(order).map(fixture).join("");
+  else {
+    const gap = p => (p.chance || 0) - (p.price || 0), last = p => (p.nobet ? 1 : 0) + (started(p) ? 2 : 0);
+    const by = {ours: order, ko: (a, b) => koAt(a) - koAt(b) || order(a, b), likely: (a, b) => last(a) - last(b) || b.chance - a.chance || order(a, b), value: (a, b) => last(a) - last(b) || gap(b) - gap(a) || b.chance - a.chance};
+    const list = showing.slice().sort(by[picksSort] || order);
+    // By kick-off the list is cut into its kick-off times, so a busy evening reads as a timetable.
+    body = picksSort === "ko" ? list.map((p, n) => (n && list[n - 1].ko === p.ko ? "" : `<div class="kogrp"><b class="num">${p.ko}</b><span class="soft sm">${list.filter(x => x.ko === p.ko).length === 1 ? "1 game" : list.filter(x => x.ko === p.ko).length + " games"}</span></div>`) + fixture(p)).join("") : list.map(fixture).join("");
+  }
   return `${kindTabs("singles")}
 <div class="row between wrap" style="align-items:flex-end;gap:16px">
 <div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? recN + " recommended out of " + all.length + " game" + (all.length > 1 ? "s" : "") + " still to play" : over.length || due.length ? "All of today's picks have finished" : "No picks")}</span></div>
@@ -660,13 +688,14 @@ ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out o
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && all.length ? `<div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div>` : ""}
-${!past && showing.some(canAdd) ? `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>` : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">These games have kicked off. Tap + Add on a bet you placed before kick-off, save it, and My bets tracks it live.</span>` : ""}
+${!past && showing.length > 2 ? `<label class="sortby"><span class="soft sm">Order</span><select data-sort="1" aria-label="Order of the list">${[["ours", "Big games and best picks first"], ["ko", "By kick-off time"], ["likely", "Likeliest to win first"], ["value", "Best price for the chance first"]].map(([k, t]) => `<option value="${k}"${picksSort === k ? " selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+${!past && showing.some(canAdd) ? (own.length ? "" : `<span class="soft sm">Tap + Add on the picks you want. Then save them as singles, or join them into your own combo.</span>`) : !past && showing.some(p => !p.nobet && !p.result && !p.early && started(p)) ? `<span class="soft sm">These games have kicked off. Tap + Add on a bet you placed before kick-off, save it, and My bets tracks it live.</span>` : ""}
 <div class="list">${body}</div>
 ${over.length || due.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Finished ${day === TODAY ? "today" : "that day"}: ${overWon} won, ${over.length - overWon} lost${due.length ? ", " + due.length + (due.length > 1 ? " results" : " result") + " due" : ""}</h2><a class="go" href="#record">Full record</a></div><div class="panel" style="gap:0">${over.slice().sort((a, b) => (a.result === "Won" ? 0 : 1) - (b.result === "Won" ? 0 : 1) || levelRank(a.level) - levelRank(b.level)).concat(due).map(doneLine).join("")}</div>${due.length ? `<span class="soft sm">A result is marked once the game is fully over. A cup game that goes to extra time or penalties takes longer, but the bet is still settled on the score after 90 minutes.</span>` : ""}</div>` : ""}
 ${past ? "" : slip()}
 ${past ? "" : noBets(day)}
 ${comingUp(day, todays.concat(passedOn(day)))}
-<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "★ means we recommend the bet at this price. The green run is our chance of the bet winning. The amber post is the bookmaker price. Green past the post means the price is good. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only. <a href="#guide">How it works</a>. <a href="#safe">Bet safely</a>.</p>`;
+<p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : "★ means we recommend the bet at this price. The green run is our chance of the bet winning. The amber post is the bookmaker price. Green past the post means the price is good. The small number after the price verdict is how many points our chance stands above the price. "}${live ? "Live from the database. " : ""}Estimates, not guarantees. 18+ only. <a href="#guide">How it works</a>. <a href="#safe">Bet safely</a>.</p>`;
 }
 function viewPick(id){
   let p = byId(id); if (!p) return viewPicks();
@@ -875,8 +904,8 @@ ${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4p
     : b.won ? `<div class="row between">${paid}<span class="won num">+${money(b.pays - b.stake)}</span></div>`
     : b.lost ? `<div class="row between">${paid}<span class="lost num">-${money(b.stake)}</span></div>`
     : `<div class="row between">${paid}<span class="num">Pays ${money(b.pays)}</span></div>` + (b.playing ? (livebox ? livebox + aiBox(b) : "") || (`<span class="soft sm">${b.live.some(x => x.L) ? "No live value: this bet was settled at 90 minutes and the result will follow." : "In play. There is no live score for this game yet, so there is no live value."}</span>`)
-      : `<div class="answer" style="padding:14px;gap:4px"><b>Worth about ${money(b.worth)} now</b><span class="sm">Cash out only if your app offers more than that. If it offers less, stay in.</span></div>`);
-  return `<div class="panel"><div class="row between"><span class="row" style="gap:10px;align-items:baseline"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b><span class="num betmult" title="What the bet pays for each 1 staked">${mult(b.price)}</span></span>${tag}</div><div class="col" style="gap:0">${legs}</div>${!b.done && !b.playing ? adviceBox(b.legs, b.stake) : ""}${value}
+      : "");
+  return `<div class="panel"><div class="row between"><span class="row" style="gap:10px;align-items:baseline"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b><span class="num betmult" title="What the bet pays for each 1 staked">${mult(b.price)}</span></span>${tag}</div><div class="col" style="gap:0">${legs}</div>${!b.done && !b.playing ? adviceBox(b.legs, b.stake, false, true) : ""}${value}
 ${betForm === b.k ? betBox(b.ids, "") + `<button class="more" data-betdel="${b.k}" style="min-height:0">Remove this bet</button>` : `<button class="more" data-betform="${b.k}" style="min-height:0">Change or remove</button>`}</div>`;
 }
 function viewBets(){
@@ -892,7 +921,7 @@ ${bankPanel()}
 ${st.length ? `<div class="big3">${[["Staked", money(staked), ""], ["Returned", money(returned), ""], [net > 0 ? "Up" : net < 0 ? "Down" : "Even", money(Math.abs(net)), net > 0 ? "won" : net < 0 ? "lost" : ""]].map(([a, v, c]) => `<div class="panel" style="gap:4px"><span class="soft sm">${a}</span><span class="h2 num ${c}">${v}</span></div>`).join("")}</div>` : ""}
 ${heavy ? `<div class="panel" style="border-color:var(--price);gap:4px"><b style="font-weight:650">${legOf(top).pick} is in ${counts[top]} of your ${open.length} open bets</b><span class="soft sm">If it loses, all ${counts[top]} of them lose.</span></div>` : ""}
 ${ownerKey() && open.some(b => b.playing) ? `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">AI view on bets in play: ${aiOn() ? "on" : "off"}</b><span class="xs soft">Owner only. While this page is open, the AI looks at each live bet when the score changes, with a web search. Each look costs a few cents of AI credit.</span></span><button class="btn" data-aitoggle="1" style="flex:none">${aiOn() ? "Turn off" : "Turn on"}</button></div>` : ""}
-${open.length ? `<div class="col" style="gap:10px"><h2 class="h2">Open (${open.length})</h2><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
+${open.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Open (${open.length})</h2>${open.some(b => b.stake) ? `<span class="soft sm">${money(open.reduce((t, b) => t + (b.stake || 0), 0))} staked on them</span>` : ""}</div><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
 ${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
 <span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Calm, Watch and Warning come from shots and corners in the last ten minutes: they are shown for information and do not change the numbers yet. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
 }
@@ -913,13 +942,13 @@ function adviceOf(legs){
   return {n, chance, price, level, take, why, part, unit, sum, stake: unit ? money(sum) + (part === 1 ? ", which is 1% of your budget" : part === 0.5 ? ", half your usual " + money(unit) : ", a quarter of your usual " + money(unit)) : words,
     verdict: take ? (small ? "Only with a small stake" : "We would take this") : "We would not place this"};
 }
-function adviceBox(legs, typed, fold){
+function adviceBox(legs, typed, fold, here){
   const a = adviceOf(legs), st = parseFloat(String(typed || "").replace(",", ".")) || 0;
   const top = `${fold ? "" : `<span class="xs soft">Our view</span>`}${chip(a.level)}<span class="tag ${a.take ? (a.verdict[0] === "O" ? "warn" : "good") : "bad"}">${a.verdict}</span>`;
   // On the slip the reasons and the stake fold away, so the slip stays small enough to see the picks behind it.
   return `<${fold ? "details" : "div"} class="advice">${fold ? `<summary class="row wrap" style="gap:8px;align-items:center">${top}<span class="xs soft" style="text-decoration:underline">Why?</span></summary>` : `<span class="row wrap" style="gap:8px;align-items:center">${top}</span>`}
 ${a.why.length ? `<span class="xs">${a.why.slice(0, 2).join(" ")}${a.why.length > 2 ? " There " + (a.why.length > 3 ? "are " + (a.why.length - 2) + " more reasons." : "is one more reason.") : ""}</span>` : ""}
-<span class="xs soft">${a.take ? "Suggested stake: " : "If you place it anyway: "}${a.stake}.${a.sum && st > a.sum * 2 ? ` <b class="lost">Your stake of ${money(st)} is ${Math.round(st / a.sum)} times that.</b>` : ""}${a.unit ? "" : ` <a href="#bets">Set your budget in My bets</a> to see it as a number.`}</span></${fold ? "details" : "div"}>`;
+<span class="xs soft">${a.take ? "Suggested stake: " : "If you place it anyway: "}${a.stake}.${a.sum && st > a.sum * 2 ? ` <b class="lost">Your stake of ${money(st)} is ${Math.round(st / a.sum)} times that.</b>` : ""}${a.unit ? "" : here ? " Type your budget at the top to see it as a number." : ` <a href="#bets">Set your budget in My bets</a> to see it as a number.`}</span></${fold ? "details" : "div"}>`;
 }
 const bankPanel = () => { const bank = parseFloat(load("fp_bank", "")) || 0, u = Math.max(1, Math.round(bank / 100));
   return `<div class="panel" style="gap:8px"><div class="row between wrap"><h2 class="h2">Your stake plan</h2>${bank ? `<span class="soft sm">1% of ${money(bank)} is ${money(u)}</span>` : ""}</div>
@@ -931,7 +960,9 @@ function slip(){
   const legs = own.map(legOf).filter(Boolean), n = legs.length; if (!n) return "";
   const chance = legs.reduce((a, p) => a * p.chance / 100, 1) * 100, price = legs.reduce((a, p) => a * p.price / 100, 1) * 100;
   const going = legs.filter(p => started(p)).length;
-  return `<div class="slip" role="region" aria-label="The picks you added"><div class="row between wrap" style="gap:10px"><b>${n} added</b><button class="more" data-slip="clear" style="min-height:0;align-self:center">Clear</button></div>
+  // Closed, the slip is one line at the foot of the screen, so it never covers the picks while more are being added.
+  if (!slipOpen && !(betErr && betForm === "slip")) { return `<div class="slip mini" role="region" aria-label="The picks you added"><button class="slipbar" data-slip="open" aria-expanded="false"><span class="col" style="gap:1px;align-items:flex-start;min-width:0;flex:1"><b>${n} added</b><span class="xs soft slipsub">${n > 1 ? "Save them as singles, or as one combo" : legs[0].pick + ", " + Math.round(chance) + "% chance"}</span></span><span class="slipgo">Open</span></button></div>`; }
+  return `<div class="slip" role="region" aria-label="The picks you added"><div class="row between wrap" style="gap:10px"><b>${n} added</b><span class="row" style="gap:18px"><button class="more" data-slip="clear" style="min-height:0;align-self:center">Clear</button><button class="more" data-slip="close" aria-expanded="true" style="min-height:0;align-self:center">Close</button></span></div>
 <div class="slipx"><span class="num slipmult">${mult(price)}</span><span class="col" style="gap:2px;min-width:0"><span class="sm" style="font-weight:650">${n > 1 ? "As one combo of " + n : legs[0].pick}</span><span class="xs soft">${n > 1 ? legs.map(p => multTxt(multN(p.price))).join(" × ") + ". " : ""}${chance < 10 ? chance.toFixed(1) : Math.round(chance)}% chance${n > 1 ? " that every part wins" : ""}.</span></span><span class="sm slipret" id="slipret" data-x="${multN(price)}" data-n="${n}">${slipRet(load("fp_stake", ""), multN(price), n)}</span></div>
 ${adviceBox(legs, load("fp_stake", ""), true)}
 <div class="betform"><label class="col"><span class="xs soft">Stake on each bet</span><input class="inp px" inputmode="decimal" aria-label="Stake on each bet" data-stake="slip" value="${load("fp_stake", "")}"></label>
@@ -1207,10 +1238,11 @@ ${trialOpen ? DATA.trial.map(([p, r]) => `<div class="line"><span>${p}</span><sp
 
 function viewLeagues(isFirst){
   const done = `<a class="btn main" href="#picks" data-done="1" style="align-self:flex-start;padding:0 28px">${isFirst ? "Show me today's picks" : "Done"}</a>`;
-  return `${isFirst ? "" : `<a class="back" href="#picks">Back to picks</a>`}
+  return `${isFirst ? `<div class="col" style="gap:10px"><h1 class="h1">Football picks, with the reasons shown</h1><p class="soft" style="max-width:62ch">An 18-factor method researches each game and shows a pick only where our chance stands above the price. You see the reasons behind every pick, and every result is counted in the record, won or lost. Estimates, not guarantees. 18+ only.</p></div>
+${done}` : `<a class="back" href="#picks">Back to picks</a>`}
 ${oddsPick()}
-<div class="col" style="gap:6px"><h1 class="h1">${isFirst ? "What do you follow?" : "Your leagues"}</h1><span class="soft">Leagues, cups and international football across Europe. Turn off what you don't follow.</span></div>
-${done}
+<div class="col" style="gap:6px">${isFirst ? `<h2 class="h2">What do you follow?</h2>` : `<h1 class="h1">Your leagues</h1>`}<span class="soft">Leagues, cups and international football across Europe. Turn off what you don't follow.</span></div>
+${isFirst ? "" : done}
 ${DATA.leagues.map(([g, names]) => { const on = names.filter(leagueOn).length; return `<div class="col" style="gap:10px"><div class="row between"><h2 class="h2">${g}</h2><button class="more" data-group="${g}" style="min-height:0">${on ? "Turn all off" : "Turn all on"}</button></div>
 <div class="grid">${names.map(n => `<button class="toggle" data-league="${n}" aria-pressed="${leagueOn(n)}"><span>${n}</span><span>${leagueOn(n) ? "On" : "Off"}</span></button>`).join("")}</div></div>`; }).join("")}
 ${done}`;
@@ -1375,7 +1407,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 50</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 51</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1486,20 +1518,22 @@ function render(){
 }
 const ownBy = {};
 document.addEventListener("click", e => {
-  const card = e.target.closest("[data-go]"); if (card && !e.target.closest("a,button,input,label")) { location.hash = "#" + card.dataset.go; return; }
+  const sm = e.target.closest("[data-why]"); if (sm) { const id = sm.dataset.why; if (openWhy.has(id)) openWhy.delete(id); else openWhy.add(id); render(); return; }
+  const card = e.target.closest("[data-go]"); if (card && !e.target.closest("a,button,input,label,select,summary")) { location.hash = "#" + card.dataset.go; return; }
   const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
   if (t.dataset.ailive) { aiLive(betState(t.dataset.ailive), true); return; }
   if (t.dataset.aitoggle) { save("fp_ai_live", !aiOn()); render(); if (aiOn()) aiSweep(); return; }
   if (t.dataset.span) { recSpan = t.dataset.span; render(); return; }
   if (t.dataset.odds) { save("fp_odds", t.dataset.odds); render(); return; }
   if (t.dataset.slip) {
-    if (t.dataset.slip === "clear") { own = []; betErr = ""; render(); return; }
+    if (t.dataset.slip === "clear") { own = []; betErr = ""; slipOpen = false; render(); return; }
+    if (t.dataset.slip === "open" || t.dataset.slip === "close") { slipOpen = t.dataset.slip === "open"; betErr = ""; render(); return; }
     const st = parseFloat(((document.querySelector("[data-stake=slip]") || {}).value || "").replace(",", ".")), legs = own.map(legOf).filter(Boolean);
     if (!(st > 0)) { betErr = "Type your stake"; betForm = "slip"; render(); return; }
     const b = load("fp_bets", {}), at = new Date().toISOString();
     if (t.dataset.slip === "combo" && legs.length > 1) { const ids = legs.map(p => p.id); b[betKey(ids)] = {stake: st, price: +(legs.reduce((a, p) => a * p.price / 100, 1) * 100).toFixed(2), at, ids}; }
     else legs.forEach(p => { b[p.id] = {stake: st, price: p.price, at}; });
-    save("fp_bets", b); keepBets(); save("fp_stake", st); own = []; betForm = ""; betErr = ""; location.hash = "#bets"; return;
+    save("fp_bets", b); keepBets(); save("fp_stake", st); own = []; slipOpen = false; betForm = ""; betErr = ""; location.hash = "#bets"; return;
   }
   if (t.dataset.retry) { offline = false; render(); loadRemote(); return; }
   if (t.dataset.betform != null) { betForm = t.dataset.betform; betErr = ""; render(); return; }
@@ -1527,6 +1561,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.own) {
     // One bet a game: adding a second bet on a game takes the place of the first. Picks from another day start that day's list.
     const id = t.dataset.own, p = legOf(id), i = own.indexOf(id);
+    slipOpen = false; // adding or taking off a pick folds the slip back to its one line, so the list stays in view
     if (i >= 0) own.splice(i, 1);
     else if (p) { if (p.day !== day) { ownBy[day] = own; day = p.day; own = ownBy[day] || []; } own = own.filter(x => { const q = legOf(x); return q && q.match !== p.match; }); if (own.length < 10) own.push(id); }
   }
@@ -1534,7 +1569,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.done) { if (!myLeagues()) save("fp_leagues", {}); first = false; if (!location.hash) render(); return; }
   render();
 });
-document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.bank) { save("fp_bank", String(t.value).replace(",", ".").replace(/[^0-9.]/g, "")); return render(); } if (t.dataset && t.dataset.offer) { const v = parseFloat(String(t.value).replace(",", ".")); if (v > 0) offers[t.dataset.offer] = v; else delete offers[t.dataset.offer]; render(); } });
+document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.sort) { picksSort = t.value; save("fp_sort", picksSort); return render(); } if (t.dataset && t.dataset.bank) { save("fp_bank", String(t.value).replace(",", ".").replace(/[^0-9.]/g, "")); return render(); } if (t.dataset && t.dataset.offer) { const v = parseFloat(String(t.value).replace(",", ".")); if (v > 0) offers[t.dataset.offer] = v; else delete offers[t.dataset.offer]; render(); } });
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.dataset.stake === "slip") { const r = document.getElementById("slipret"); if (r) r.textContent = slipRet(t.value, +r.dataset.x, +r.dataset.n); }
