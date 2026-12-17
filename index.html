@@ -451,7 +451,7 @@ const cents = v => { const p = Math.max(0.5, Math.min(99.5, +v)), m = oddsMode()
 const priceOut = p => { const m = oddsMode(); return m === "dec" ? (100 / p).toFixed(2) : m === "frac" ? frac(p) : String(+(+p).toFixed(1)); };
 const priceIn = t => { t = String(t || "").trim().replace(",", "."); if (/^evens?$/i.test(t)) return 50; const f = t.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/); if (f) return +f[2] > 0 ? 100 / (1 + f[1] / f[2]) : NaN; const n = parseFloat(t); return !(n > 0) ? NaN : oddsMode() === "pct" ? n : n > 1 ? 100 / n : NaN; };
 const priceLabel = () => ({pct: "Price you paid, %", dec: "Odds you got, like 1.80", frac: "Odds you got, like 5/2"})[oddsMode()];
-const oddsPick = () => `<div class="col" style="gap:10px"><h2 class="h2">How prices are shown</h2><div class="seg" role="tablist">${[["pct", "Percent", "64%"], ["dec", "Decimal", "1.56"], ["frac", "Fraction", "4/7"]].map(([k, n, ex]) => `<button class="day" role="tab" data-odds="${k}" aria-pressed="${oddsMode() === k}">${n} <span style="font-weight:500;opacity:.75">${ex}</span></button>`).join("")}</div><span class="soft sm">One price, three ways of writing it. Fractions are the usual way in Britain.</span></div>`;
+const oddsPick = () => `<div class="col" style="gap:10px"><h2 class="h2">How prices are shown</h2><div class="seg" role="tablist">${[["pct", "Percent", "64%"], ["dec", "Decimal", "1.56"], ["frac", "Fraction", "4/7"]].map(([k, n, ex]) => `<button class="day" role="tab" data-odds="${k}" aria-pressed="${oddsMode() === k}">${n} <span style="font-weight:500;opacity:.75">${ex}</span></button>`).join("")}</div><span class="soft sm">One price, three ways of writing it. Fractions are the usual way in Britain. Next to our chance the price is always shown as a percentage too, so the two can be compared.</span></div>`;
 function pays(p){ const x = 100 / p; return (x < 10 ? x.toFixed(1) : Math.round(x)) + "x"; }
 // The multiplier a price pays, to two places (59% pays 1.69x), so it visibly moves as games are added to a combo.
 const multN = p => 100 / Math.max(0.5, Math.min(99.5, +p)), multTxt = x => x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : String(Math.round(x)), mult = p => multTxt(multN(p)) + "x";
@@ -497,7 +497,7 @@ function gauge(chance, price){
   const x = Math.max(1, Math.min(99, price));
   return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, price ${cents(price)}"><div class="track"></div><div class="fill" style="width:${c}%"></div><div class="post" style="left:${x}%"></div></div>`;
 }
-const gkey = (chance, price) => `<div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Our chance <b class="num">${Math.round(chance)}%</b></span>${price == null ? `<span class="soft">Price not out yet</span>` : `<span><i class="dot" style="background:var(--price)"></i>Price <b class="num">${cents(price)}</b></span>`}</div>`;
+const gkey = (chance, price) => `<div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Our chance <b class="num">${Math.round(chance)}%</b></span>${price == null ? `<span class="soft">Price not out yet</span>` : `<span><i class="dot" style="background:var(--price)"></i>Price <b class="num">${Math.round(Math.max(0.5, Math.min(99.5, +price)))}%</b>${oddsMode() === "pct" ? "" : ` <span class="soft num">(${cents(price)})</span>`}</span>`}</div>`;
 
 /* ----- the score model: goals for each side that reproduce our win, draw and goals numbers ----- */
 const FACT = [1,1,2,6,24,120,720,5040,40320,362880];
@@ -1440,7 +1440,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 57</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 58</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
