@@ -1123,10 +1123,11 @@ function recLeagues(l){
   const made = x => x.reduce((a, p) => a + (p.result === "Won" ? (100 - p.price) / p.price : -1), 0);
   const all = Object.entries(by).map(([name, x]) => ({name, x, made: made(x)})).sort((a, b) => b.x.length - a.x.length || b.made - a.made);
   if (!all.length) return "";
-  const shown = all.filter(g => g.x.length >= 3), rest = all.length - shown.length, top = all.filter(g => g.x.length >= 5 && g.name !== "Other").sort((a, b) => b.made - a.made)[0];
+  // The list runs from the best record down: the share won first, and where two leagues are level the one with more results.
+  const shown = all.filter(g => g.x.length >= 3).sort((a, b) => share(b.x) - share(a.x) || b.x.length - a.x.length || b.made - a.made), rest = all.length - shown.length, top = all.filter(g => g.x.length >= 5 && g.name !== "Other").sort((a, b) => b.made - a.made)[0];
   const row = g => `<div class="rrow sum"><span class="sm lab"${g === top ? ` style="font-weight:650;color:var(--ink)"` : ""}>${esc(g.name)}</span>${runPost(share(g.x), needOf(g.x), g.name, true)}<span class="num pct${g.x.length < 10 ? " thin" : ""}">${share(g.x)}%</span><span class="soft sm cnt">${wonN(g.x)}/${g.x.length} won</span></div>`;
   return `<div class="panel"><div class="row between" style="align-items:baseline;flex-wrap:wrap;gap:4px 16px"><h2 class="h2">By league</h2>${top ? `<span class="soft sm">Top league: <b style="color:var(--ink);font-weight:650">${esc(top.name)}</b>, ${top.made >= 0 ? "up" : "down"} ${Math.abs(top.made).toFixed(1)} stakes</span>` : ""}</div>
-<span class="soft sm" style="margin-top:-6px">${top ? "Singles, every level. The top league is the one the same stake on every bet has made the most on, among leagues with 5 results or more." : "Singles, every level. No league has 5 results yet, so there is no top league."}</span>
+<span class="soft sm" style="margin-top:-6px">${top ? "Singles, every level, best record first. The top league is the one the same stake on every bet has made the most on, among leagues with 5 results or more." : "Singles, every level. No league has 5 results yet, so there is no top league."}</span>
 ${shown.length ? `<div class="col" style="gap:0">${shown.map(row).join("")}</div>` : ""}${rest ? `<span class="soft sm">${rest} more league${rest > 1 ? "s" : ""} with fewer than 3 results.</span>` : ""}</div>`;
 }
 function viewRecord(combos){
@@ -1441,7 +1442,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 59</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 60</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
