@@ -382,6 +382,10 @@ const failed = () => { if (!live && !offline) { offline = true; render(); } };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const deepEsc = v => typeof v === "string" ? esc(v) : Array.isArray(v) ? v.map(deepEsc) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deepEsc(x)])) : v;
 const ready = p => !!p.pick && p.chance != null && p.price != null;
+// A pick withdrawn before kick-off (the confirmed line-up broke the reason for it) is still shown, marked as withdrawn, but it is not a pick
+// we stood behind: it is left out of the record, the combos and the stars, and counted on its own line instead.
+const counted = p => ready(p) && !p.pulled;
+const pulledCard = p => p && p.pulled && ready(p) && !p.nobet ? Object.assign({}, p, {nobet: "line-up changed"}) : null;
 const isBusy = p => p.status === "researching" && p.updated && Date.now() - new Date(p.updated).getTime() < 450000;
 const didFail = p => p.status === "failed" || (p.status === "researching" && !isBusy(p));
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -420,7 +424,7 @@ async function loadRemote(quiet){
         plain: r.plain, why: r.why, risk: r.risk, fans: r.fans, result: r.result, score: r.score, status: raw.status, error: r.error, updated: raw.updated_at, fixture: raw.fixture_id};
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
-      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff}; o.rawPick = raw.pick || "";
       return tidy(o);
@@ -479,11 +483,11 @@ const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").to
 // An early look made before any bookmaker price is out: shown as the way the research leans, clearly marked, not as a bet.
 const earlyLean = p => p && p.early && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.chance >= 55 && whyNot(p) === "no price found" ? Object.assign({}, p, {pick: p.lean, noprice: true, verdict: null}) : null;
 const passedCard = p => p && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.price != null ? Object.assign({}, p, {pick: p.lean, nobet: whyNot(p)}) : null;
-const starred = p => ready(p) && !p.nobet && !!p.verdict && (p.verdict[0] === "good" || /^fair price$/i.test(p.verdict[1]));
+const starred = p => counted(p) && !p.nobet && !!p.verdict && (p.verdict[0] === "good" || /^fair price$/i.test(p.verdict[1]));
 const star = p => starred(p) ? `<span class="star" title="Recommended" aria-label="Recommended">★</span> ` : "";
 // The score of a game being played, from the live store: "53' 3-0", "Half time 1-0", or the 90-minute score once that is known.
 const scoreNow = p => { const L = !p.result && p.fixture ? LIVE[p.fixture] : null; return L && L.h != null && L.a != null ? `<span class="tag plain">${L.ft ? "90 mins" : L.phase === "HT" ? "Half time" : (L.min != null ? L.min + "'" : "")} ${L.h}-${L.a}</span>` : ""; };
-const status = p => p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>${scoreNow(p)}` : (p.early ? `<span class="tag early">Early look</span>` : "") + (p.noprice ? `<span class="tag plain">No price yet</span>` : "") + (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}${edgeTxt(p)}</span>` : "");
+const status = p => p.pulled && p.nobet ? `<span class="tag bad">Withdrawn before kick-off</span>` + (p.result ? `<span class="soft sm">would have ${p.result === "Won" ? "won" : "lost"} ${p.score || ""}</span>` : "") : p.nobet ? `<span class="tag bad">No bet: ${p.nobet}</span>` : p.result ? `<span class="${p.result === "Won" ? "won" : "lost"} sm">${p.result} ${p.score}</span>` : started(p) ? `<span class="tag warn">${overdue(p) ? "Result due" : "In play"}</span>${scoreNow(p)}` : (p.early ? `<span class="tag early">Early look</span>` : "") + (p.noprice ? `<span class="tag plain">No price yet</span>` : "") + (p.verdict ? `<span class="tag ${p.verdict[0]}">${p.verdict[1]}${edgeTxt(p)}</span>` : "");
 // How far our chance stands above the price, in points: the number the engine chooses a bet on.
 const edgeOf = p => p && !p.nobet && !p.noprice && p.chance != null && p.price != null ? Math.round(p.chance) - Math.round(p.price) : null;
 const edgeTxt = p => { const e = edgeOf(p); return e ? ` <span class="num">${e > 0 ? "+" : "−"}${Math.abs(e)}</span>` : ""; };
@@ -579,18 +583,24 @@ function legOf(id){
 }
 // What a bet means in plain words, for the bets that are not about one team winning.
 const means = code => code[0] === "O" ? Math.ceil(+code.slice(1)) + " or more goals in the game, both teams together" : code === "B" ? "Each team scores at least once" : code === "D" ? "Level after 90 minutes" : "";
-const canAdd = p => !p.nobet && !p.result && !p.early && p.day >= TODAY && !started(p);
+const canAdd = p => !p.nobet && !p.pulled && !p.result && !p.early && p.day >= TODAY && !started(p);
 // The heading at the top of each part of the analysis: the same words as its tab, then one plain line.
 const phead = (title, text) => `<div class="col" style="gap:4px"><h2 class="h2">${title}</h2>${text ? `<p class="soft sm">${text}</p>` : ""}</div>`;
 // Confirmed line-ups, read about an hour before kick-off: how many of each side's usual eleven start. A warning when the side we picked to win has left out four or more.
 function xiNote(p, full){
-  const x = p.fixture && !p.result ? XI[p.fixture] : null; if (!x || !x.ok || (!x.H && !x.A)) return "";
+  const x = p.fixture && !p.result ? XI[p.fixture] : null;
+  if (!x || !x.ok || (!x.H && !x.A)) {
+    // Once the game is over the line-ups are no longer loaded, but a withdrawn pick still says why it was withdrawn.
+    if (!p.pulled) return "";
+    const t = `<span class="tag bad" style="white-space:normal">We withdrew this pick: ${esc(p.pulled.why || "the line-up changed")}</span>`, names = (p.pulled.out || []).length ? "Not starting: " + p.pulled.out.map(esc).join(", ") + ". " : "";
+    return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${t}<span class="soft">${names}We picked them to win before the line-ups were known. With four or more of the usual eleven left out, the reason for the pick no longer stands, so it is not counted in our record.</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${t}</span>`;
+  }
   const [home, away] = teams(p), side = (k, name) => x[k] ? {name, miss: x[k].of - x[k].u, u: x[k].u, of: x[k].of, out: x[k].out || []} : null, S = [side("H", home), side("A", away)].filter(Boolean);
   const mine = p.side === "H" ? S.find(t => t.name === home) : p.side === "A" ? S.find(t => t.name === away) : null;
   const warn = !!mine && !p.nobet && mine.miss >= 4, heavy = S.some(t => t.miss >= 5);
-  const tag = warn ? `<span class="tag bad" style="white-space:normal">Line-up warning: ${mine.name} have left out ${mine.miss} of their usual eleven</span>` : `<span class="tag ${heavy ? "warn" : "plain"}">${heavy ? "Line-ups are out: heavy changes" : "Line-ups are out"}</span>`;
+  const tag = p.pulled ? `<span class="tag bad" style="white-space:normal">We withdrew this pick: ${esc(p.pulled.why || "the line-up changed")}</span>` : warn ? `<span class="tag bad" style="white-space:normal">Line-up warning: ${mine.name} have left out ${mine.miss} of their usual eleven</span>` : `<span class="tag ${heavy ? "warn" : "plain"}">${heavy ? "Line-ups are out: heavy changes" : "Line-ups are out"}</span>`;
   const text = S.map(t => `${t.name} start ${t.u} of their usual ${t.of}` + (full && t.out.length ? ` (not starting: ${t.out.map(esc).join(", ")})` : "")).join(". ") + ".";
-  return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${tag}<span class="soft">${text}${warn ? " We picked them to win before the line-ups were known. Think again before you bet." : ""}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${tag}<span class="xs soft">${text}</span></span>`;
+  return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${tag}<span class="soft">${text}${p.pulled ? " We picked them to win before the line-ups were known. With four or more of the usual eleven left out, the reason for the pick no longer stands, so it is not counted in our record. It still has its own line there, so you can see how withdrawn picks go." : warn ? " We picked them to win before the line-ups were known. Think again before you bet." : ""}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${tag}<span class="xs soft">${text}</span></span>`;
 }
 function otherBets(p){
   const add = canAdd(p), all = alts(p), goals = a => a.code[0] === "O" || a.code === "B";
@@ -604,7 +614,7 @@ function otherBets(p){
 
 /* ----- screens ----- */
 function dayResults(g, level, plain){
-  const l = DATA.picks.filter(p => p.day === g && p.result && ready(p) && (!level || level === "all" || p.level === level)), w = l.filter(p => p.result === "Won").length;
+  const l = DATA.picks.filter(p => p.day === g && p.result && counted(p) && (!level || level === "all" || p.level === level)), w = l.filter(p => p.result === "Won").length;
   return `<div class="col" style="gap:10px">${plain ? `<span class="soft sm">Singles: ${w} won out of ${l.length}</span>` : `<h2 class="h2">${toDate(g).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}: ${w} won out of ${l.length}</h2>`}<div class="panel" style="gap:0">${l.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft xs">${p.match.replace(" v ", " " + p.score + " ")}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : "lost"}" style="min-width:40px;text-align:right">${p.result}</span></span></a>`).join("")}</div></div>`;
 }
 // What the research found, on the card itself: the reason in one sentence, then the three findings that matter most.
@@ -628,7 +638,7 @@ function fixture(p){
   const fold = `<span class="foldbar">${has ? `<button class="more whybtn" data-why="${p.id}" aria-expanded="${isOpen}">${p.nobet ? "Why no bet" : "Why this bet"}</button>` : "<span></span>"}<a class="go" href="#pick-${p.id}">Full analysis</a></span>${has && isOpen ? `${why}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on this game, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}` : ""}`;
   return `<div class="fix${p.nobet ? " pass" : ""}" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${p.ko}</span>
-<span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? "Leaned " + p.pick : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${p.ko}</span></span><span class="teams">${game}</span></span>
+<span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " : "Leaned ") + p.pick : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${p.ko}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
 <span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${status(p)}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${p.early && !p.result ? earlyNote(p) : ""}${fold}</div>`;
 }
@@ -651,23 +661,23 @@ function noBets(d){
 let picksTab = "all";
 // One finished (or past) pick as a line: the bet, the game with its score, the level, and Won or Lost.
 const doneLine = p => { const L = !p.result && p.fixture ? LIVE[p.fixture] : null, game = p.score ? p.match.replace(" v ", " " + p.score + " ") : L && L.h != null ? p.match.replace(" v ", " " + L.h + "-" + L.a + " ") + (L.ft ? " after 90 minutes" : "") : p.match;
-  return `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${game}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right;white-space:nowrap">${p.result || "Result due"}</span></span></a>`; };
+  return `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${game}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.pulled ? "soft sm" : p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right;white-space:nowrap">${p.pulled ? "Withdrawn" : p.result || "Result due"}</span></span></a>`; };
 // Singles and Combos are two views of the one Picks tab. Each keeps its own address, so the back button and links still work.
 const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#picks" aria-current="${k === "singles"}">Singles</a><a href="#combos" aria-current="${k === "combos"}">Combos</a></nav>`;
 function viewPicks(){
   const todays = DATA.picks.filter(p => p.day === day && ready(p)), mine = todays.filter(p => leagueOn(p.league));
   const busy = DATA.picks.filter(p => p.day === day && !ready(p) && isBusy(p));
-  const fin = DATA.picks.filter(p => p.day === TODAY && p.result && ready(p)), won = fin.filter(p => p.result === "Won").length;
+  const fin = DATA.picks.filter(p => p.day === TODAY && p.result && counted(p)), won = fin.filter(p => p.result === "Won").length;
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
   let body;
   own = own.filter(id => { const p = legOf(id); return p && p.day === day && !p.result && !betOf(id); });
-  const past = day < TODAY, wonN = mine.filter(p => p.result === "Won").length, doneN = mine.filter(p => p.result).length;
+  const past = day < TODAY, wonN = mine.filter(p => p.result === "Won" && !p.pulled).length, doneN = mine.filter(p => p.result && !p.pulled).length;
   // One list for the day: every pick we show, plus the big clubs' games the engine passed on. Big games first, then the starred picks.
   const leans = past ? [] : passedOn(day).map(earlyLean).filter(p => p && !overdue(p));
   const bigPassed = (past ? [] : passedOn(day).filter(p => isBig(p) && !earlyLean(p)).map(passedCard).filter(p => p && !overdue(p))).concat(leans);
-  const over = past ? [] : mine.filter(p => p.result), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && overdue(p));
+  const over = past ? [] : mine.filter(p => p.result && !p.pulled), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && !p.pulled && overdue(p));
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
-  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
+  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), recN = all.filter(starred).length, showing = picksTab === "rec" ? all.filter(starred) : all;
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
   if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets an early look first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
@@ -699,7 +709,7 @@ ${comingUp(day, todays.concat(passedOn(day)))}
 }
 function viewPick(id){
   let p = byId(id); if (!p) return viewPicks();
-  p = earlyLean(p) || passedCard(p) || p;
+  p = earlyLean(p) || passedCard(p) || pulledCard(p) || p;
   if (!ready(p)) return `<a class="back" href="#picks">Back to picks</a><div class="col" style="gap:6px"><h1 class="h1">${p.match || "This game"}</h1><span class="soft">${isBusy(p) ? "Being researched now. It takes a few minutes." : p.status === "skipped" ? "The engine looked at this game and passed on it." : "The research did not finish."}</span></div>${ownerKey() && !isBusy(p) ? `<div class="panel" style="align-items:flex-start;max-width:640px">${p.error ? `<span class="tag bad" style="white-space:normal">${p.error}</span>` : ""}<a class="btn" href="#owner">Open owner tools</a></div>` : ""}`;
   const calls = load("fp_calls", {}), mine = calls[id], bets = load("fp_bets", {}), m = model(p), [home, away] = teams(p);
   // Each tab has a plain title and one line saying what is inside. Order: the research first, then the betting.
@@ -904,7 +914,7 @@ function betBox(ids, label){
 function betCard(b){
   const tag = b.won ? `<span class="tag good">Won</span>` : b.lost ? `<span class="tag bad">Lost</span>` : b.playing ? `<span class="tag warn">In play</span>` : `<span class="tag plain">Not started</span>`;
   const legs = b.legs.map((p, i) => { const lv = b.live[i], on = lv.L && !p.result, begun = !p.result && koAt(legBase(p)) <= Date.now();
-    return `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${on ? `<i class="livedot" aria-hidden="true"></i>` + liveNote(p, lv.L) + signTag(signFor(p, lv.L)) : (p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match) + ", " + dayLabel(p.day) + " " + (p.ko || "") + (begun ? ". No live score for this game yet." : "")}</span>${p.kept ? `<span class="xs soft">Our pick for this game changed after you saved this bet. Your bet is tracked as you saved it.</span>` : ""}</span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : on && lv.now != null ? `<b class="num" style="color:var(--ink)">${lv.now >= 99.5 ? "100" : lv.now < 10 && lv.now > 0 ? lv.now.toFixed(1) : Math.round(lv.now)}%</b> now` : Math.round(p.chance) + "%"}</span></a>`; }).join("");
+    return `<a class="line" href="#pick-${p.base || p.id}" style="text-decoration:none;padding:9px 0"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${on ? `<i class="livedot" aria-hidden="true"></i>` + liveNote(p, lv.L) + signTag(signFor(p, lv.L)) : (p.score ? p.match.replace(" v ", " " + p.score + " ") : p.match) + ", " + dayLabel(p.day) + " " + (p.ko || "") + (begun ? ". No live score for this game yet." : "")}</span>${p.kept ? `<span class="xs soft">Our pick for this game changed after you saved this bet. Your bet is tracked as you saved it.</span>` : ""}${p.pulled && !p.isAlt ? `<span class="xs soft">We withdrew this pick before kick-off: ${esc(p.pulled.why || "the line-up changed")}. Your bet is tracked as you saved it.</span>` : ""}</span><span class="soft sm" style="white-space:nowrap">${p.result ? `<span class="${p.result === "Won" ? "won" : "lost"}">${p.result}</span>` : on && lv.now != null ? `<b class="num" style="color:var(--ink)">${lv.now >= 99.5 ? "100" : lv.now < 10 && lv.now > 0 ? lv.now.toFixed(1) : Math.round(lv.now)}%</b> now` : Math.round(p.chance) + "%"}</span></a>`; }).join("");
   const adv = b.playing && b.hasLive ? liveAdvice(b) : null;
   const livebox = adv ? `<div class="answer livebox" data-k="${adv[0]}" style="padding:14px;gap:6px"><b>${adv[1]}</b><span class="sm">${adv[2]}</span>
 ${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4px"><span class="sm">Worth about <b class="num">${money(b.worth)}</b> now</span><label class="row" style="gap:8px"><span class="sm">Offer you see</span><input class="inp px" inputmode="decimal" aria-label="The cash-out offer you are being shown" data-offer="${b.k}" value="${offers[b.k] || ""}" style="width:92px"></label></div>` : ""}</div>` : "";
@@ -1023,7 +1033,7 @@ let comboTab = "ready";
 const LEVEL_SAYS = {low: "All parts win 70 times in 100 or more. Rare for a combo.", bal: "All parts win 55 to 69 times in 100.", risky: "All parts win 35 to 54 times in 100.", long: "All parts win fewer than 35 times in 100. Bigger payout."};
 const COUNT = ["", "", "Two picks", "Three picks", "Four picks", "Five picks"];
 function viewCombos(){
-  const all = DATA.picks.filter(p => p.day === day && ready(p) && !p.early && leagueOn(p.league)), open = all.filter(p => !p.result && !started(p) && !betOf(p.id)), unplayed = all.filter(p => !p.result && !started(p)), pool = unplayed.length >= 2 ? unplayed : all;
+  const all = DATA.picks.filter(p => p.day === day && counted(p) && !p.early && leagueOn(p.league)), open = all.filter(p => !p.result && !started(p) && !betOf(p.id)), unplayed = all.filter(p => !p.result && !started(p)), pool = unplayed.length >= 2 ? unplayed : all;
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"}), sets = readyCombos(pool), n = sets.reduce((t, x) => t + x[1].length, 0);
   own = own.filter(id => { const p = legOf(id); return p && open.some(q => q.id === (p.base || p.id)); });
   const taken = own.map(legOf).filter(Boolean).map(p => p.match), canBuild = open.length >= 2, tab = canBuild && comboTab === "own" ? "own" : "ready";
@@ -1059,12 +1069,12 @@ let comboMemo = {sig: null, days: {}};
 function dayCombos(d){
   if (d < COMBO_FROM) return [];
   if (comboMemo.sig !== sig) comboMemo = {sig, days: {}};
-  if (!comboMemo.days[d]) { const pool = DATA.picks.filter(p => p.day === d && ready(p));
+  if (!comboMemo.days[d]) { const pool = DATA.picks.filter(p => p.day === d && counted(p));
     comboMemo.days[d] = pool.length < 2 ? [] : readyCombos(pool).flatMap(([k, list]) => list.map(c => { const legs = c.ids.map(byId); return {ids: c.ids, legs, level: k, day: d, result: legs.some(p => p.result === "Lost") ? "Lost" : legs.every(p => p.result === "Won") ? "Won" : ""}; })); }
   return comboMemo.days[d];
 }
 function recItems(combos){
-  if (!combos) return DATA.picks.filter(p => p.result && ready(p) && p.day <= TODAY);
+  if (!combos) return DATA.picks.filter(p => p.result && counted(p) && p.day <= TODAY);
   return [...new Set(DATA.picks.filter(p => p.day >= COMBO_FROM && p.day <= TODAY).map(p => p.day))].flatMap(dayCombos).filter(c => c.result);
 }
 const recTabs = (combos, base) => `<nav class="kind" aria-label="Singles or combos"><a href="#${base}" aria-current="${!combos}">Singles</a><a href="#${base}-combos" aria-current="${!!combos}">Combos</a></nav>`;
@@ -1110,17 +1120,18 @@ function recLeagues(l){
 ${shown.length ? `<div class="col" style="gap:0">${shown.map(row).join("")}</div>` : ""}${rest ? `<span class="soft sm">${rest} more league${rest > 1 ? "s" : ""} with fewer than 3 results.</span>` : ""}</div>`;
 }
 function viewRecord(combos){
-  const yd = daysBack(1), had = d => DATA.picks.some(p => p.day === d && p.result && ready(p));
+  const yd = daysBack(1), had = d => DATA.picks.some(p => p.day === d && p.result && counted(p));
   // The days of this week so far, Monday first. Each has its own button; the last one is today.
   const wk = []; for (let n = (toDate(TODAY).getDay() + 6) % 7; n >= 0; n--) wk.push(daysBack(n));
   const one = recSpan === "all" ? "" : wk.includes(recSpan) ? recSpan : TODAY, today = !!one, isT = one === TODAY, dayName = one ? toDate(one).toLocaleDateString("en-GB", {weekday:"long"}) : "";
   const keep = x => !one || x.day === one, S = recItems(false).filter(keep), C = recItems(true).filter(keep);
-  const first = DATA.picks.filter(p => p.result && ready(p)).map(p => p.day).sort()[0], listDay = one ? (had(one) ? one : "") : had(TODAY) ? TODAY : had(yd) ? yd : "";
-  const leftS = DATA.picks.filter(p => p.day === TODAY && ready(p) && !p.result).length;
+  const first = DATA.picks.filter(p => p.result && counted(p)).map(p => p.day).sort()[0], listDay = one ? (had(one) ? one : "") : had(TODAY) ? TODAY : had(yd) ? yd : "";
+  const leftS = DATA.picks.filter(p => p.day === TODAY && counted(p) && !p.result).length;
   return `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">${today ? (isT ? "today, " : "") + longDay(one) : "since launch" + (first ? " on " + toDate(first).toLocaleDateString("en-GB", {day:"numeric", month:"long"}) : "")}</span></h1><span class="soft">${combos ? "Every ready-made combo we showed is counted, won or lost. Each level has its own line, and the levels are also added together step by step." : "Every pick we showed is counted, won or lost. Each level has its own line, and the levels are also added together step by step. The big number is Low risk and Balanced."}</span></div>
 ${recTabs(combos, "record")}
 <div class="seg" role="tablist"><button class="day" role="tab" data-span="all" aria-pressed="${!today}">Since launch</button>${wk.map(d => `<button class="day" role="tab" data-span="${d}" aria-pressed="${one === d}">${d === TODAY ? "Today" : toDate(d).toLocaleDateString("en-GB", {weekday:"short"})}</button>`).join("")}</div>
 ${combos ? recBlock("Combos", C, TODAY < COMBO_FROM ? "Counting starts on " + longDay(COMBO_FROM) + "." : today ? (isT ? "No combo has finished today yet" : "No combo finished on " + dayName) : "", false, true) : recBlock("Singles", S, today ? (!isT ? "No single finished on " + dayName : leftS ? "No single has finished today yet. " + leftS + " still to play." : "No singles today") : "", true, true)}
+${!combos ? (() => { const w = DATA.picks.filter(p => ready(p) && p.pulled && (!one || p.day === one) && p.day <= TODAY), done = w.filter(p => p.result), won = done.filter(p => p.result === "Won").length; return w.length ? `<div class="panel" style="gap:4px"><b style="font-weight:650">Withdrawn before kick-off: ${w.length}</b><span class="soft sm">Picks on a side to win that we took back when the confirmed line-up left out four or more of its usual eleven. They are not counted above.${done.length ? " Of the " + done.length + " that have finished, " + won + " would have won and " + (done.length - won) + " would have lost." : ""}</span></div>` : ""; })() : ""}
 ${!combos && !today ? recLeagues(S) : ""}
 <p class="xs soft" style="max-width:820px">How to read it. The green run is the share that won. The amber post is the average bookmaker price of those bets, which is the share that has to win to break even. Green past the post means the bets beat their prices. A figure in grey rests on fewer than 10 results, too few to judge.${combos ? " Combos are counted from " + longDay(COMBO_FROM) + " and are rebuilt from each day's full list of picks." : ""}</p>
 ${listDay ? `<h2 class="h2" style="padding-top:6px">${listDay === TODAY ? "Today" : listDay === yd ? "Yesterday" : dayName}, one by one</h2>` + (combos ? comboResults(listDay) : dayResults(listDay, "all", true)) : ""}
@@ -1224,7 +1235,7 @@ function favTable(){
   return `<div class="panel" style="gap:0"><h2 class="h2" style="padding-bottom:4px">How favourites did</h2><span class="soft sm" style="padding-bottom:8px">Every researched game with a favourite at 60% or more, counted once. A warning sign is something the engine marked against the favourite before kick-off. Grey means fewer than 10 games.</span>${rows.map(k => `<div class="line"><span>${k}</span><span class="row" style="gap:14px;align-items:baseline"><span class="num pct${t[k][0] < 10 ? " thin" : ""}">${Math.round(t[k][1] / t[k][0] * 100)}%</span><span class="soft sm" style="min-width:78px;text-align:right">${t[k][1]}/${t[k][0]} won</span></span></div>`).join("")}</div>`;
 }
 function recordOwner(){
-  const every = DATA.picks.filter(p => p.result && ready(p)), won = l => l.filter(p => p.result === "Won").length, pct = l => l.length ? Math.round(won(l) / l.length * 100) + "%" : "";
+  const every = DATA.picks.filter(p => p.result && counted(p)), won = l => l.filter(p => p.result === "Won").length, pct = l => l.length ? Math.round(won(l) / l.length * 100) + "%" : "";
   const of = k => every.filter(p => p.level === k), core = every.filter(p => p.level === "low" || p.level === "bal");
   const fin = recLevel === "all" ? core : of(recLevel), unitsOf = l => l.reduce((s, p) => s + (p.result === "Won" ? (100 - p.price) / p.price : -1), 0), units = unitsOf(fin);
   const calls = Object.values(load("fp_calls", {})), a = calls.filter(c => c === "agree").length, d = calls.filter(c => c === "disagree").length;
@@ -1416,7 +1427,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 52</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 53</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
