@@ -88,6 +88,7 @@ a{color:inherit}
 .whybtn[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg)}
 .foldbar+.why{border-top:0;padding-top:4px}
 .kogrp{display:flex;align-items:baseline;gap:10px;padding:10px 2px 0}.kogrp b{font-size:18px}
+.hap{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.45;color:var(--soft)}.hap b{font-weight:650;color:var(--ink)}
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lv{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
 .lv i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
@@ -544,15 +545,36 @@ function scoreMap(p){
 ${real && !flat.slice(0, 6).some(f => real[0] === f[1] && real[1] === f[2]) ? `<p class="sm">It finished ${home} ${p.score} ${away}, which was not one of the six most likely scores.</p>` : ""}
 <p class="xs soft">Worked out from our win and draw numbers and the goals line. It is a model of the game, not a prediction of the exact score.</p>`;
 }
+// The review of a finished pick, in full: what happened, how we judge the call, what the pick rested on, what stood against it, and what it means.
+// Everything here is from the stored review and the factor notes written before kick-off; nothing is made up after the game.
+function happened(p){
+  const m = p.pm; if (!m || !m.note) return "";
+  const f = p.factors, pickNotes = l => (l || []).map(n => { const i = FACTORS.indexOf(n); return i < 0 ? null : [n, f && f.d[i] && f.notes[i] ? f.notes[i] : ""]; }).filter(Boolean);
+  const goals = (p.side === "O" || p.side === "U") && f ? [4, 5, 7, 11, 12, 15].filter(i => f.d[i] && f.notes[i]).map(i => [FACTORS[i], f.notes[i]]) : [];
+  const backed = pickNotes(m.backed).concat(goals).slice(0, 6), against = pickNotes(m.against), tags = m.tags || [], ch = Math.round(p.chance), lose = Math.max(1, Math.round((100 - ch) / 10));
+  const means = {right: "The reasons we gave held up, and the result followed.", lucky: "It won, but not for the reasons we gave. We count the win, not the call.",
+    unlucky: `Our reasons held and the result still went against us. We gave it ${ch}%, and a ${ch}% pick loses about ${lose} times in 10. Nothing here calls for a change.`,
+    wrong: "The game did not go the way our reasons said. It goes into the weekly review, where a pattern across wrong calls becomes a change to the engine.",
+    unknown: "There were no shot numbers for this game, so the call is not judged."}[m.call] || "";
+  const ul = l => `<ul class="hap">${l.map(([n, t]) => `<li><b>${esc(n)}.</b> ${t ? esc(t) : "Scored for the pick."}</li>`).join("")}</ul>`, h = t => `<span class="sm" style="font-weight:700;padding-top:8px">${t}</span>`;
+  return `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span>${esc(m.note)}</span>
+${m.call && m.why ? `<span class="row wrap" style="gap:8px;padding-top:6px;align-items:baseline">${callTag(m.call)}<span class="soft">${esc(m.why)}</span></span>` : ""}
+${tags.length ? h("What decided it") + `<span class="row wrap" style="gap:6px">${tags.map(t => `<span class="src">${esc(t)}</span>`).join("")}</span>` : ""}
+${backed.length ? h(goals.length && !(m.backed || []).length ? "What we had on the goals before kick-off" : "What the pick rested on") + ul(backed) : ""}
+${(m.backed || []).length ? h("What stood against it") + (against.length ? ul(against) : `<span class="soft">None of the factors we scored stood against it.</span>`) : ""}
+${means ? h("What it means") + `<span class="soft">${means}</span>` : ""}</div>`;
+}
 function factorsTab(p){
   const f = p.factors, [home, away] = teams(p), win = p.side === "H" || p.side === "A", dir = p.side === "H" ? 1 : -1;
   const mk = f.market, idx = p.side === "A" ? 2 : 0, who = p.side === "A" ? away : home;
   const head = mk && p.probs ? `<div class="three"><div class="tile"><span class="xs soft">Bookmakers say, ${abbr(who)} win</span><b>${mk[idx]}%</b></div><div class="tile"><span class="xs soft">The factors move it</span><b>${(p.side === "A" ? -f.move : f.move) > 0 ? "+" : ""}${p.side === "A" ? -f.move : f.move}</b></div><div class="tile"><span class="xs soft">Our number</span><b>${p.probs[idx]}%</b></div></div>` : "";
-  return `<div class="panel">${head}<span class="sm soft">We start from the bookmakers' number, score 16 factors from what we found, weight them, and move the number by at most 10 points. Factor 17 is the market itself and factor 18 is the final pick.</span>
+  return `<div class="panel">${head}<span class="sm soft">We start from the bookmakers' number, score 16 factors from what we found, and move the number by at most 10 points. Factor 17 is the market price and factor 18 is the pick itself. A dash means there was nothing to report for that factor in this game.</span>
 ${(f.rules || []).length ? `<div class="row wrap" style="gap:6px"><span class="sm soft">Rules that applied:</span>${f.rules.map(r => `<span class="src">${r}. ${RULES[r] || ""}</span>`).join("")}</div>` : ""}</div>
 <div class="panel" style="gap:0">${FACTORS.map((name, i) => { const s = f.s[i], has = f.d[i];
-  const lean = !has ? ["tick n", "Nothing found"] : s === 0 ? ["src", "Neutral"] : [win ? (Math.sign(s) === dir ? "tag good" : "tag bad") : "tag warn", (Math.abs(s) === 2 ? "Strongly favours " : "Favours ") + (s > 0 ? home : away)];
-  return `<div class="line" style="align-items:flex-start"><span class="col" style="gap:3px"><b style="font-weight:650">${i + 1}. ${name} <span class="soft xs" style="font-weight:500">weight ${Math.round(f.w[i])}</span></b>${has && f.notes[i] ? `<span class="sm soft">${f.notes[i]}</span>` : ""}</span><span class="${lean[0] === "tick n" ? "soft sm" : lean[0]}" style="flex:none;white-space:nowrap">${lean[1]}</span></div>`; }).join("")}</div>`;
+  const lean = !has ? ["tick n", "–"] : s === 0 ? ["src", "Neutral"] : [win ? (Math.sign(s) === dir ? "tag good" : "tag bad") : "tag warn", (Math.abs(s) === 2 ? "Strongly favours " : "Favours ") + (s > 0 ? home : away)];
+  return `<div class="line" style="align-items:flex-start"><span class="col" style="gap:3px"><b style="font-weight:650">${i + 1}. ${name}</b>${has && f.notes[i] ? `<span class="sm soft">${f.notes[i]}</span>` : ""}</span><span class="${lean[0] === "tick n" ? "soft sm" : lean[0]}" style="flex:none;white-space:nowrap"${has ? "" : ` aria-label="Nothing to report"`}>${lean[1]}</span></div>`; }).join("")}
+<div class="line" style="align-items:flex-start"><span class="col" style="gap:3px"><b style="font-weight:650">17. The market price</b><span class="sm soft">${mk ? `Bookmakers make it ${home} ${mk[0]}%, draw ${mk[1]}%, ${away} ${mk[2]}%.` : "No bookmaker numbers were found."}${p.noprice || p.price == null ? "" : ` This bet costs ${Math.round(p.price)}%.`}</span></span><span class="src" style="flex:none;white-space:nowrap">Starting point</span></div>
+<div class="line" style="align-items:flex-start"><span class="col" style="gap:3px"><b style="font-weight:650">18. The pick</b><span class="sm soft">${p.nobet ? "No bet. We leaned to " + p.pick + "." : p.pick + "."}${p.chance != null ? " Our chance " + Math.round(p.chance) + "%." : ""}</span></span><span class="${p.nobet ? "src" : "tag good"}" style="flex:none;white-space:nowrap">${p.nobet ? "No bet" : "Our pick"}</span></div></div>`;
 }
 const altWins = (code, h, a) => code === "H" ? h > a : code === "A" ? a > h : code === "D" ? h === a : code === "B" ? h > 0 && a > 0 : code[0] === "O" ? h + a > +code.slice(1) : code[0] === "U" ? h + a < +code.slice(1) : code[0] === "H" ? h - a >= +code.slice(1) : a - h >= +code.slice(1);
 // Every other bet on a game, from the same score map as the main pick. A bookmaker price is known only where the research found one.
@@ -712,7 +734,7 @@ function noBets(d){
 let picksTab = "all";
 // One finished (or past) pick as a line: the bet, the game with its score, the level, and Won or Lost.
 const doneLine = p => { const L = !p.result && p.fixture ? LIVE[p.fixture] : null, game = p.score ? p.match.replace(" v ", " " + p.score + " ") : L && L.h != null ? p.match.replace(" v ", " " + L.h + "-" + L.a + " ") + (L.ft ? " after 90 minutes" : "") : p.match;
-  return `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${game}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.pulled ? "soft sm" : p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right;white-space:nowrap">${p.pulled ? "Withdrawn" : p.result || "Result due"}</span></span></a>`; };
+  return `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${game}, price ${cents(p.price)}</span>${p.result && p.pm && p.pm.why ? `<span class="xs soft" style="white-space:normal">${esc(p.pm.why)}</span>` : ""}</span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.pulled ? "soft sm" : p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right;white-space:nowrap">${p.pulled ? "Withdrawn" : p.result || "Result due"}</span></span></a>`; };
 // Singles and Combos are two views of the one Picks tab. Each keeps its own address, so the back button and links still work.
 const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#picks" aria-current="${k === "singles"}">Singles</a><a href="#combos" aria-current="${k === "combos"}">Combos</a></nav>`;
 function viewPicks(){
@@ -736,7 +758,7 @@ function viewPicks(){
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
   else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${!over.length && dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
-  else if (!showing.length && !lvAll() && base.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">No picks at ${picksLv.size > 1 ? "these levels" : "this level"}</h2><p class="soft">Risky and long-shot picks only go up when a side has a real reason to win and the price pays for the risk, so some days have none.</p><button class="btn" data-lv="all">Show all levels</button></div>`;
+  else if (!showing.length && !lvAll() && base.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">No picks at ${picksLv.size > 1 ? "these levels" : "this level"}</h2><p class="soft">Risky and long-shot picks only go up when a side has a real reason to win and the price is fair, so some days have none.</p><button class="btn" data-lv="all">Show all levels</button></div>`;
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
   else {
     const gap = p => (p.chance || 0) - (p.price || 0), last = p => (p.nobet ? 1 : 0) + (started(p) ? 2 : 0);
@@ -771,7 +793,7 @@ function viewPick(id){
   const tabs = [], outN = (p.out || []).reduce((a, t) => a + t.chips.length, 0), otherN = m ? alts(p).filter(a => !a.ours).length : 0, plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
   if (p.findings) tabs.push(["found", "Why this bet", plural(p.findings.length, "key finding")]); else tabs.push(["why", "Why this bet", "For and against"]);
   if (p.findings) tabs.push(["out", "Team news", outN ? plural(outN, "player") + " out or doubtful" : (p.out || []).length ? "Nobody reported out" : "Not checked yet"]);
-  if (p.factors) tabs.push(["factors", "The 18 factors", p.factors.n + " of 16 had information"]);
+  if (p.factors) tabs.push(["factors", "The 18 factors", (p.factors.n + 2) + " of 18 had something to go on"]);
   if (p.checks && !p.factors) tabs.push(["checks", "What we checked", p.checks.filter(Boolean).length + " of " + p.checks.length + " looked up"]);
   if (m) tabs.push(["bets", "Other bets", otherN + " more on this game"]);
   if (m) tabs.push(["map", "Likely scores", "How the game could go"]);
@@ -796,8 +818,8 @@ ${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a b
 ${p.early && !p.result ? `<div class="panel earlybox" style="gap:4px"><span class="sm" style="font-weight:700">Early look</span><span class="soft">This game was researched days ahead, from what is known so far. Team news, press conferences and line-ups are not out yet, so the pick may change. The full research replaces it the day before the game.</span></div>` : ""}
 ${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the early look</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the early pick" : "The early look said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
 ${xiNote(p, true)}
+${happened(p)}
 ${lead}
-${p.pm && p.pm.note ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">What happened</span><span class="soft">${esc(p.pm.note)}</span>${p.pm.call && p.pm.why ? `<span class="row wrap" style="gap:8px;padding-top:6px;align-items:baseline">${callTag(p.pm.call)}<span class="soft">${esc(p.pm.why)}</span></span>` : ""}</div>` : ""}
 <div class="panel">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}
 <div class="row between wrap"><b style="font-weight:650">${inWords(p.chance)}</b><span class="soft sm">${p.noprice ? "No bookmaker price to compare with yet" : p.chance - p.price > 0 ? "Our chance is " + (p.chance - p.price) + " above the price" : p.chance === p.price ? "Our chance matches the price" : "The price is " + (p.price - p.chance) + " above our chance"}</span></div>
 ${p.level === "long" ? `<span class="soft sm">Pays about ${pays(p.price)} if it wins</span>` : ""}</div>
@@ -1172,7 +1194,7 @@ ${runPost(share(h), need, title)}
 function recReason(){
   const rows = DATA.picks.filter(p => p.reason && /^\d+-\d+$/.test(p.score || "")), n = rows.length;
   const won = rows.filter(p => { const [h, a] = p.score.split("-").map(Number); return p.reason[0] === "H" ? h > a : a > h; }), px = n ? rows.reduce((t, p) => t + p.reason[2], 0) / n : 0, net = won.reduce((t, p) => t + 100 / p.reason[2] - 1, 0) - (n - won.length);
-  return `<div class="panel" style="gap:4px"><b style="font-weight:650">Long shots with a reason${n ? ": " + won.length + " won out of " + n : ""}</b><span class="soft sm">${n ? "Average price " + Math.round(px) + "%. At one stake each: " + (net >= 0 ? "+" : "−") + Math.abs(net).toFixed(2) + " stakes. " + (n < 30 ? "Too few to judge: we look again at 30. " : "") : "None has finished yet. "}A side to win at under 55% that clearly needed the result more than its opponent, at a price that paid. Started 18 December.</span></div>`;
+  return `<div class="panel" style="gap:4px"><b style="font-weight:650">Long shots with a reason${n ? ": " + won.length + " won out of " + n : ""}</b><span class="soft sm">${n ? "Average price " + Math.round(px) + "%. At one stake each: " + (net >= 0 ? "+" : "−") + Math.abs(net).toFixed(2) + " stakes. " + (n < 30 ? "Too few to judge: we look again at 30. " : "") : "None has finished yet. "}A side to win at under 55% that clearly needed the result more than its opponent, at a fair price or better. Started 18 December.</span></div>`;
 }
 function recLeagues(l){
   const by = {}; for (const p of l) { const k = p.league || "Other"; (by[k] = by[k] || []).push(p); }
@@ -1228,7 +1250,7 @@ ${line("★ Recommended", "We think the price is fair or better. A pick without 
 ${line("Good price, Slight edge, Fair price", "How our chance compares with the price. All three get a star. Price a bit high and Price too high do not.")}
 ${line("The number after the verdict", "Fair price +2 means our chance is 2 points above the price. It is the number the engine picks on.")}
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
-${line("Long shots with a reason", "A Risky or Long shot pick is a side to win at under 55%. It only goes up when that side clearly needs the result more than its opponent, which is safe, through or resting players, and the price pays for the risk. It has its own line on the Record. Stake a quarter of your usual.")}
+${line("Long shots with a reason", "A Risky or Long shot pick is a side to win at under 55%. It only goes up when that side clearly needs the result more than its opponent, which is safe, through or resting players, and the price is fair or better. It has its own line on the Record. Stake a quarter of your usual.")}
 ${line("Cagey games", "A game likely to be closed and settled late by one goal. We do not pick a side to win or a high goals line in one. Now and then we take under 2.5 or under 3.5 goals where the numbers beat the price.")}
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
@@ -1501,7 +1523,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 61</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 62</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
