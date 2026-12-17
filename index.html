@@ -597,10 +597,13 @@ function xiNote(p, full){
   }
   const [home, away] = teams(p), side = (k, name) => x[k] ? {name, miss: x[k].of - x[k].u, u: x[k].u, of: x[k].of, out: x[k].out || []} : null, S = [side("H", home), side("A", away)].filter(Boolean);
   const mine = p.side === "H" ? S.find(t => t.name === home) : p.side === "A" ? S.find(t => t.name === away) : null;
-  const warn = !!mine && !p.nobet && mine.miss >= 4, heavy = S.some(t => t.miss >= 5);
-  const tag = p.pulled ? `<span class="tag bad" style="white-space:normal">We withdrew this pick: ${esc(p.pulled.why || "the line-up changed")}</span>` : warn ? `<span class="tag bad" style="white-space:normal">Line-up warning: ${mine.name} have left out ${mine.miss} of their usual eleven</span>` : `<span class="tag ${heavy ? "warn" : "plain"}">${heavy ? "Line-ups are out: heavy changes" : "Line-ups are out"}</span>`;
+  // A warning only when the side we picked has changed clearly more than its opponent: four or more of its usual eleven left out, and at
+  // least two more than the other side. Where both sides have rested players the gap between them is much as it was, and the pick stands.
+  const other = mine ? S.find(t => t !== mine) : null, both = !!mine && !p.nobet && mine.miss >= 4 && !!other && mine.miss - other.miss < 2;
+  const warn = !!mine && !p.nobet && mine.miss >= 4 && !both, heavy = S.some(t => t.miss >= 5);
+  const tag = p.pulled ? `<span class="tag bad" style="white-space:normal">We withdrew this pick: ${esc(p.pulled.why || "the line-up changed")}</span>` : warn ? `<span class="tag bad" style="white-space:normal">Line-up warning: ${mine.name} have left out ${mine.miss} of their usual eleven</span>` : `<span class="tag ${heavy || both ? "warn" : "plain"}">${both ? "Line-ups are out: both sides have changed" : heavy ? "Line-ups are out: heavy changes" : "Line-ups are out"}</span>`;
   const text = S.map(t => `${t.name} start ${t.u} of their usual ${t.of}` + (full && t.out.length ? ` (not starting: ${t.out.map(esc).join(", ")})` : "")).join(". ") + ".";
-  return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${tag}<span class="soft">${text}${p.pulled ? " We picked them to win before the line-ups were known. With four or more of the usual eleven left out, the reason for the pick no longer stands, so it is not counted in our record. It still has its own line there, so you can see how withdrawn picks go." : warn ? " We picked them to win before the line-ups were known. Think again before you bet." : ""}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${tag}<span class="xs soft">${text}</span></span>`;
+  return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${tag}<span class="soft">${text}${p.pulled ? " We picked them to win before the line-ups were known. With four or more of the usual eleven left out, the reason for the pick no longer stands, so it is not counted in our record. It still has its own line there, so you can see how withdrawn picks go." : warn ? " We picked them to win before the line-ups were known, and they have changed clearly more than their opponents. The pick stands and still counts in our record, but think again before you bet." : both ? " Both sides have left out regulars, so the gap between them is much as it was. The pick stands." : ""}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${tag}<span class="xs soft">${text}</span></span>`;
 }
 function otherBets(p){
   const add = canAdd(p), all = alts(p), goals = a => a.code[0] === "O" || a.code === "B";
@@ -1153,7 +1156,7 @@ ${sec("The pages", "", `<div class="panel" style="gap:0">
 ${line("Picks", "Today's games and the week ahead. Each card is one game and our pick for it. Tap + Add to keep a pick. The Singles and Combos switch at the top shows single bets, or combos made from the same picks.", "#picks")}
 ${line("Full analysis", "Opens from any pick. It shows why we picked the bet, team news, the 18 factors we score, other bets on the same game, the likely scores, and what to check before you bet.")}
 ${line("My bets", "The bets you saved. They stay on this device only. While a game is being played it shows the score, the minute and our chance now, and says whether a cash-out offer is worth taking.", "#bets")}
-${line("Record", "Every pick we stood behind at kick-off, won or lost, by day and by risk level. A pick we withdrew before kick-off is not counted, and is shown on its own line.", "#record")}
+${line("Record", "Every pick we showed, won or lost, by day and by risk level. Nothing is left out, and a pick is never taken back once it is shown.", "#record")}
 ${ownerKey() ? line("Ask AI", "Ask a question about any pick and get a plain answer. For the owner only, for now.", "#ask") : ""}
 ${line("Leagues", "Choose the competitions you want to see.", "#leagues")}
 ${line("Bet safely", "The rules that matter more than any pick.", "#safe")}</div>`)}
@@ -1165,7 +1168,7 @@ ${line("★ Recommended", "We think the price is fair or better. A pick without 
 ${line("Good price, Slight edge, Fair price", "How our chance compares with the price. All three get a star. Price a bit high and Price too high do not.")}
 ${line("The number after the verdict", "Fair price +2 means our chance is 2 points above the price. It is the number the engine picks on.")}
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
-${line("Withdrawn", "We picked a side to win, then the confirmed line-up left out four or more of its usual eleven. The reason for the pick no longer stood, so we took it back before kick-off.")}
+${line("Line-up warning", "About an hour before kick-off the confirmed elevens are read. A pick always stands and always counts. It gets a red warning only when the side we picked has left out four or more regulars and clearly more than its opponent.")}
 ${line("Sources", "Each finding names where it came from. Club and league sites, a manager's own words, news agencies and established outlets count in full. Fan sites, rumour pages and social posts count only when a second source confirms them.")}
 ${line("Early look", "Researched days ahead, before team news is out. It may change, and it cannot be added yet.")}</div>`)}
 ${sec("The four risk levels", "The level comes from our chance only. A higher chance means a lower payout.", `<div class="panel" style="gap:0">
@@ -1434,7 +1437,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 55</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 56</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
