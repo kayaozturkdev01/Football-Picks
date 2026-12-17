@@ -1149,7 +1149,7 @@ ${sec("The pages", "", `<div class="panel" style="gap:0">
 ${line("Picks", "Today's games and the week ahead. Each card is one game and our pick for it. Tap + Add to keep a pick. The Singles and Combos switch at the top shows single bets, or combos made from the same picks.", "#picks")}
 ${line("Full analysis", "Opens from any pick. It shows why we picked the bet, team news, the 18 factors we score, other bets on the same game, the likely scores, and what to check before you bet.")}
 ${line("My bets", "The bets you saved. They stay on this device only. While a game is being played it shows the score, the minute and our chance now, and says whether a cash-out offer is worth taking.", "#bets")}
-${line("Record", "Every pick we showed, won or lost, by day and by risk level. Nothing is left out.", "#record")}
+${line("Record", "Every pick we stood behind at kick-off, won or lost, by day and by risk level. A pick we withdrew before kick-off is not counted, and is shown on its own line.", "#record")}
 ${ownerKey() ? line("Ask AI", "Ask a question about any pick and get a plain answer. For the owner only, for now.", "#ask") : ""}
 ${line("Leagues", "Choose the competitions you want to see.", "#leagues")}
 ${line("Bet safely", "The rules that matter more than any pick.", "#safe")}</div>`)}
@@ -1159,7 +1159,10 @@ ${line("Price", "What the bookmakers charge, shown the same way. It is how often
 ${line("The bar", "The green run is our chance. The amber post is the price. Green past the post means our chance is above the price.")}
 ${line("★ Recommended", "We think the price is fair or better. A pick without a star is one we would not pay that price for.")}
 ${line("Good price, Slight edge, Fair price", "How our chance compares with the price. All three get a star. Price a bit high and Price too high do not.")}
+${line("The number after the verdict", "Fair price +2 means our chance is 2 points above the price. It is the number the engine picks on.")}
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
+${line("Withdrawn", "We picked a side to win, then the confirmed line-up left out four or more of its usual eleven. The reason for the pick no longer stood, so we took it back before kick-off.")}
+${line("Sources", "Each finding names where it came from. Club and league sites, a manager's own words, news agencies and established outlets count in full. Fan sites, rumour pages and social posts count only when a second source confirms them.")}
 ${line("Early look", "Researched days ahead, before team news is out. It may change, and it cannot be added yet.")}</div>`)}
 ${sec("The four risk levels", "The level comes from our chance only. A higher chance means a lower payout.", `<div class="panel" style="gap:0">
 ${lvl("low", "Wins 70 times in 100 or more.")}
@@ -1427,7 +1430,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 53</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 54</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
