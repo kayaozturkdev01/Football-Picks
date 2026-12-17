@@ -89,6 +89,8 @@ a{color:inherit}
 .foldbar+.why{border-top:0;padding-top:4px}
 .kogrp{display:flex;align-items:baseline;gap:10px;padding:10px 2px 0}.kogrp b{font-size:18px}
 .hap{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.45;color:var(--soft)}.hap b{font-weight:650;color:var(--ink)}
+.safe3{display:grid;gap:16px}.safeg{gap:0}.safeg .h2{padding-bottom:10px}.rule{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-top:1px solid var(--rule)}.rule b{font-weight:650}
+@media (min-width:900px){.safe3{grid-template-columns:repeat(3,1fr)}}
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lv{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
 .lv i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
@@ -437,7 +439,7 @@ async function loadRemote(quiet){
         plain: r.plain, why: r.why, risk: r.risk, fans: r.fans, result: r.result, score: r.score, status: raw.status, error: r.error, updated: raw.updated_at, fixture: raw.fixture_id};
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
-      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","cagey"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","cagey","daily"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff}; o.rawPick = raw.pick || "";
       return tidy(o);
@@ -496,7 +498,7 @@ const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").to
 // An early look made before any bookmaker price is out: shown as the way the research leans, clearly marked, not as a bet.
 const earlyLean = p => p && p.early && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.chance >= 55 && whyNot(p) === "no price found" ? Object.assign({}, p, {pick: p.lean, noprice: true, verdict: null}) : null;
 const passedCard = p => p && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.price != null ? Object.assign({}, p, {pick: p.lean, nobet: whyNot(p)}) : null;
-const starred = p => counted(p) && !p.nobet && !!p.verdict && (p.verdict[0] === "good" || /^fair price$/i.test(p.verdict[1]));
+const starred = p => counted(p) && !p.nobet && p.kind !== "daily" && !!p.verdict && (p.verdict[0] === "good" || /^fair price$/i.test(p.verdict[1]));
 const star = p => starred(p) ? `<span class="star" title="Recommended" aria-label="Recommended">★</span> ` : "";
 // The score of a game being played, from the live store: "53' 3-0", "Half time 1-0", or the 90-minute score once that is known.
 const scoreNow = p => { const L = !p.result && p.fixture ? LIVE[p.fixture] : null; return L && L.h != null && L.a != null ? `<span class="tag plain">${L.ft ? "90 mins" : L.phase === "HT" ? "Half time" : (L.min != null ? L.min + "'" : "")} ${L.h}-${L.a}</span>` : ""; };
@@ -680,6 +682,8 @@ const tierOf = p => { const l = (p.raw && p.raw.league) || p.league || ""; retur
 const reasonTeam = p => teams(p)[p.reason[0] === "H" ? 0 : 1];
 const dot = t => t ? " " + String(t).trim().replace(/([^.!?])$/, "$1.") : "";
 function reasonNote(p){
+  // The day's best Risky pick or Long shot, made from a game we had no bet on. It says plainly that there is no special reason behind it.
+  if (p.kind === "daily" && !p.result) return `<span class="rnote"><b>${p.level === "long" ? "Long shot" : "Risky pick"} of the day.</b> No special reason behind it: by our numbers it wins at least as often as its price says. Most picks like this lose. Stake a quarter of your usual.</span>`;
   if (!p.reason || p.result) return "";
   const why = dot(p.need && p.need.why);
   return p.kind === "reason" ? `<span class="rnote"><b>A long shot with a reason.</b>${why} Stake a quarter of your usual.</span>`
@@ -758,7 +762,7 @@ function viewPicks(){
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
   else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${!over.length && dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
-  else if (!showing.length && !lvAll() && base.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">No picks at ${picksLv.size > 1 ? "these levels" : "this level"}</h2><p class="soft">Risky and long-shot picks only go up when a side has a real reason to win and the price is fair, so some days have none.</p><button class="btn" data-lv="all">Show all levels</button></div>`;
+  else if (!showing.length && !lvAll() && base.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">No picks at ${picksLv.size > 1 ? "these levels" : "this level"}</h2><p class="soft">Each day we put up as many as two Risky picks and one Long shot, when a side passes our checks at a fair price. Some days none does.</p><button class="btn" data-lv="all">Show all levels</button></div>`;
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
   else {
     const gap = p => (p.chance || 0) - (p.price || 0), last = p => (p.nobet ? 1 : 0) + (started(p) ? 2 : 0);
@@ -1036,7 +1040,7 @@ function adviceOf(legs){
   if (chance < 35) why.push(`By our numbers it loses about ${Math.min(9, Math.round((100 - chance) / 10))} times in 10.`);
   if (chance + 2 < price) why.push(`The price asks for more than our chance: we make it ${Math.round(chance)}%, the price is ${Math.round(price)}%.`);
   const take = !why.length, small = take && level !== "low" && level !== "bal";
-  const part = !take ? 0.25 : n > 1 ? (level === "low" ? 1 : level === "bal" ? 0.5 : 0.25) : (level === "low" || level === "bal" ? 1 : level === "risky" && !legs.some(p => (main(p) || {}).kind === "reason") ? 0.5 : 0.25);
+  const part = !take ? 0.25 : n > 1 ? (level === "low" ? 1 : level === "bal" ? 0.5 : 0.25) : (level === "low" || level === "bal" ? 1 : level === "risky" && !legs.some(p => (main(p) || {}).kind) ? 0.5 : 0.25);
   const bank = parseFloat(load("fp_bank", "")) || 0, unit = bank > 0 ? Math.max(1, Math.round(bank / 100)) : 0, sum = unit ? Math.max(1, Math.round(unit * part)) : 0;
   const words = part === 1 ? "your usual flat stake" : part === 0.5 ? "half your usual stake" : "a quarter of your usual stake";
   return {n, chance, price, level, take, why, part, unit, sum, stake: unit ? money(sum) + (part === 1 ? ", which is 1% of your budget" : part === 0.5 ? ", half your usual " + money(unit) : ", a quarter of your usual " + money(unit)) : words,
@@ -1251,6 +1255,7 @@ ${line("Good price, Slight edge, Fair price", "How our chance compares with the 
 ${line("The number after the verdict", "Fair price +2 means our chance is 2 points above the price. It is the number the engine picks on.")}
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
 ${line("Long shots with a reason", "A Risky or Long shot pick is a side to win at under 55%. It only goes up when that side clearly needs the result more than its opponent, which is safe, through or resting players, and the price is fair or better. It has its own line on the Record. Stake a quarter of your usual.")}
+${line("Risky pick and Long shot of the day", "On most days no side has such a reason. So from the games we have no bet on, we also put up the best sides at under 55% by our numbers, at a fair price or better: as many as two Risky and one Long shot a day. They carry no star, most of them lose, and they count in the Record. A quarter of your usual stake.")}
 ${line("Cagey games", "A game likely to be closed and settled late by one goal. We do not pick a side to win or a high goals line in one. Now and then we take under 2.5 or under 3.5 goals where the numbers beat the price.")}
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
@@ -1274,20 +1279,16 @@ ${line("No promises", "Every number here is an estimate. A good run does not mak
 }
 // Betting safely: the house rules, in plain words.
 function viewSafe(){
-  const card = (t, x) => `<div class="panel" style="gap:6px"><h2 class="h2">${t}</h2><p class="soft" style="margin:0">${x}</p></div>`;
-  return `<div class="col" style="gap:4px"><h1 class="h1">Bet safely</h1><span class="soft" style="max-width:640px">Our picks are estimates, not promises. These rules matter more than any pick on this site.</span></div>
-<div class="grid two">
-${card("Only money you can lose", "Bet only what you could lose tonight without it changing your week. Never rent, bills or borrowed money.")}
-${card("The same small stake, every time", "Choose one stake, about 1 to 2 in every 100 you have set aside, and use it on every bet. Do not raise it after a win or after a loss.")}
-${card("Never chase a loss", "A loss is not owed back to you. Doubling up to win it back is how a small loss becomes a big one. Stop for the day.")}
-${card("Combos are long shots", "Every part has to win. Four picks at 75% each come in together about one time in three. Keep combos small and rare.")}
-${card("A near miss is a loss", "Missing by one goal feels close. Long combos are built to feel that way. It tells you nothing about the next one.")}
-${card("Take money out", "Decide before kick-off what you would be happy to cash out for, and take it without regret. Move winnings out of your betting account every week. Money left in there gets bet.")}
-${card("Set a limit, then stop", "Set a spend limit and a time limit for the week. When you reach either one, you are done until next week.")}
-${card("Not when upset, tired or drinking", "Those are the bets people regret. If you are betting to feel better, close the app.")}
-${card("No pick is safe", "A 75% pick still loses one time in four, and several can lose in a row. The Record page shows every loss as well as every win.")}
+  // Nine rules in three short groups: one bold line each, one short reason under it. No paragraphs.
+  const rule = ([t, x]) => `<div class="rule"><b>${t}</b><span class="soft sm">${x}</span></div>`;
+  const group = (h, rules) => `<div class="panel safeg"><h2 class="h2">${h}</h2>${rules.map(rule).join("")}</div>`;
+  return `<div class="col" style="gap:4px"><h1 class="h1">Bet safely</h1><span class="soft">Nine rules. They matter more than any pick.</span></div>
+<div class="safe3">
+${group("Before you bet", [["Only money you can lose", "Never rent, bills or borrowed money."], ["One small stake, every time", "About 1 to 2 in every 100 of your budget."], ["Set a weekly limit", "Money and time. At the limit, stop."]])}
+${group("While you bet", [["Never chase a loss", "Stop for the day."], ["Not when upset, tired or drinking", "Those are the bets people regret."], ["Keep combos small and rare", "Every part has to win."]])}
+${group("After", [["Take winnings out every week", "Money left in gets bet."], ["A near miss is a loss", "It says nothing about the next one."], ["No pick is safe", "A 75% pick loses one time in four."]])}
 </div>
-<div class="panel" style="gap:8px;align-items:flex-start"><h2 class="h2">If it stops being fun</h2><p class="soft" style="margin:0;max-width:720px">Betting more than you planned, hiding it, borrowing to bet, or thinking about it all day are signs to stop and talk to someone. Help is free and private.</p>
+<div class="panel" style="gap:8px;align-items:flex-start"><h2 class="h2">If it stops being fun</h2><p class="soft" style="margin:0;max-width:720px">Betting more than you planned, hiding it or borrowing for it are signs to stop. Help is free and private.</p>
 <div class="line"><span><b style="font-weight:650">Great Britain</b><br><span class="soft sm">National Gambling Helpline, run by GamCare. Free, 24 hours a day.</span></span><a class="btn" href="tel:08088020133" style="flex:none;text-decoration:none">0808 8020 133</a></div>
 <div class="line"><span><b style="font-weight:650">Anywhere</b><br><span class="soft sm">Gambling Therapy gives free online support in many languages.</span></span><a class="btn" href="https://www.gamblingtherapy.org" target="_blank" rel="noopener" style="flex:none;text-decoration:none">gamblingtherapy.org</a></div></div>
 <p class="xs soft">18+ only. Betting is not legal everywhere. Check the rules where you live.</p>`;
@@ -1523,7 +1524,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 62</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 63</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
