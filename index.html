@@ -93,10 +93,6 @@ a{color:inherit}
 @media (min-width:900px){.safe3{grid-template-columns:repeat(3,1fr)}}
 .gl{border-top:1px solid var(--rule);padding:0}.gl:first-child{border-top:0}.gl summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;font-weight:650}.gl summary::-webkit-details-marker{display:none}.gl summary::after{content:"+";color:var(--soft);font-weight:500;font-size:18px}.gl[open] summary::after{content:"–"}.gl>span{display:block;padding:0 0 14px;max-width:68ch}.gl summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .setl{text-decoration:none;color:inherit}
-/* Shown inside another page (the viewer beside a chat), the top strip can sit under that page's own bar. Leave room for it. */
-html.framed .bar{padding-top:52px}
-/* There the bottom tabs show at every width as well, so the sections can always be reached away from the top edge. */
-html.framed .foot{display:flex}
 .myrec{gap:0}.myrec summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}.myrec summary::-webkit-details-marker{display:none}.myrec summary:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
 .filt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.filtp{gap:14px}.frow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}.filtp .seg{margin:0;padding:0}
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -1579,7 +1575,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 71</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 72</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1666,7 +1662,11 @@ function render(){
   let tab = "picks";
   try {
   const needsLive = ["picks", "combos", "bets"].includes(h) || /^(pick-|record|history)/.test(h);
-  if (offline && !live && needsLive) v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Picks could not be loaded</h2><p class="soft">This copy cannot reach the live picks. If you opened it inside Claude, open the real site in your browser instead.</p><button class="btn" data-retry="1">Try again</button></div>`;
+  if (offline && !live && needsLive) {
+    // Said on the page it was asked for, with a way out: inside a viewer the live picks cannot be reached at all.
+    tab = h === "bets" ? "bets" : /^record|^history/.test(h) ? "record" : "picks";
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${tab === "bets" ? "My bets" : tab === "record" ? "The record" : "The picks"} cannot load here</h2><p class="soft">This copy cannot reach the live picks, so nothing can be saved or shown in it. The real site has them.</p><div class="row wrap" style="gap:10px"><a class="btn main" href="https://kayaozturkdev01.github.io/Football-Picks/#${esc(h)}" target="_blank" rel="noopener">Open the real site</a><button class="btn" data-retry="1">Try again</button></div></div>`;
+  }
   else if (h === "welcome") v.innerHTML = viewLeagues(true);
   else if (h === "leagues") v.innerHTML = viewLeagues(false);
   else if (h === "settings") v.innerHTML = viewSettings();
@@ -1683,7 +1683,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 71, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 72, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
