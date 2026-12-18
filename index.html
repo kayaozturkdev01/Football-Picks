@@ -93,6 +93,8 @@ a{color:inherit}
 @media (min-width:900px){.safe3{grid-template-columns:repeat(3,1fr)}}
 .gl{border-top:1px solid var(--rule);padding:0}.gl:first-child{border-top:0}.gl summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;font-weight:650}.gl summary::-webkit-details-marker{display:none}.gl summary::after{content:"+";color:var(--soft);font-weight:500;font-size:18px}.gl[open] summary::after{content:"–"}.gl>span{display:block;padding:0 0 14px;max-width:68ch}.gl summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .setl{text-decoration:none;color:inherit}
+/* Shown inside another page (the viewer beside a chat), the top strip can sit under that page's own bar. Leave room for it. */
+html.framed .bar{padding-top:46px}
 .filt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.filtp{gap:14px}.frow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}.filtp .seg{margin:0;padding:0}
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lv{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
@@ -454,6 +456,8 @@ async function loadRemote(quiet){
 
 buildDays();
 let day = startDay(), trialOpen = false, own = [], first = false, pickTab = "";
+// Inside a frame (the viewer beside a chat) the host page can cover the top strip, so the header leaves room there. On the site itself nothing changes.
+try { if (window.self !== window.top) document.documentElement.classList.add("framed"); } catch (e) { document.documentElement.classList.add("framed"); }
 const byId = id => DATA.picks.find(p => p.id === id);
 const levelOf = c => c >= 70 ? "low" : c >= 55 ? "bal" : c >= 35 ? "risky" : "long";
 const levelName = k => LEVELS.find(l => l[0] === k)[1];
@@ -1556,7 +1560,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 66</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 67</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
