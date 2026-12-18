@@ -108,6 +108,9 @@ a{color:inherit}
 .rnote b{font-weight:650;color:var(--long)}
 .favline{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px}
 .favline b{font-weight:650}
+.tbl{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.tbl th{font-weight:600}
 .opening{gap:10px;border-left:4px solid var(--long)}
 .onums{display:flex;gap:28px;flex-wrap:wrap}.onums .big{font-size:26px;font-weight:700;line-height:1.1}
 .sortby{display:flex;align-items:center;gap:10px}.sortby select{height:40px;max-width:100%;padding:0 34px 0 12px;border-radius:10px;border:1px solid var(--edge);background:var(--sheet);font:inherit;font-size:14px;font-weight:600;color:inherit}
@@ -403,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 78)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 79)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -1737,6 +1740,30 @@ function healthPanel(){
   if (bad || quiet) return `<div class="panel" style="border-color:var(--bad);gap:6px;align-items:flex-start"><span class="tag ${bad ? "bad" : "warn"}" style="white-space:normal">${bad ? "Research has stopped" : "Research looks quiet"}</span><b style="font-weight:650">${bad || quiet}</b>${lastErr ? `<span class="soft sm">The last error was: ${lastErr}</span>` : ""}<span class="soft sm">${money ? "That reads like the AI account: check its credit and its monthly spending limit." : "Check the AI account's credit and spending limit first, then the football data plan. If both are fine, tell Claude."}</span></div>`;
   return `<span class="soft sm">Research is running: ${runs.length} runs in the last 24 hours, ${failed.length} failed${lastOk ? ", last one finished " + (hrs < 1 ? Math.max(1, Math.round(hrs * 60)) + " minutes" : Math.floor(hrs) + " hour" + (Math.floor(hrs) === 1 ? "" : "s")) + " ago" : ""}.</span>`;
 }
+// THE REPLAY, for the owner only: every settled game run through today's rules, beside the picks as they were really shown.
+// It comes from a function that needs the owner key. It is a back-test and never touches the Record.
+const RP = {data: null, busy: false, msg: ""};
+async function loadReplay(){
+  if (RP.busy) return; RP.busy = true; RP.msg = ""; render();
+  try {
+    const r = await fetch(SB.url + "/functions/v1/replay", {method: "POST", headers: {"Content-Type": "application/json", apikey: SB.key, "x-admin-key": ownerKey()}, body: "{}"});
+    let out = null; try { out = await r.json(); } catch (e) {}
+    if (!r.ok || !out || !out.replay) throw new Error(out && out.error ? out.error : "The replay answered " + r.status);
+    RP.data = out.replay;
+  } catch (e) { RP.msg = say(e); }
+  RP.busy = false; render();
+}
+function replayPanel(){
+  const d = RP.data, cell = a => a && a[1] ? `${a[0]} of ${a[1]} (${Math.round(100 * a[0] / a[1])}%)` : "none", st = a => a && a[1] ? (a[2] >= 0 ? "+" : "") + (+a[2]).toFixed(1) : "";
+  const list = (rows, f) => (rows || []).map(x => `<li>${f(x.map(v => esc(String(v == null ? "" : v))))}</li>`).join("");
+  return `<div class="panel" id="rppanel"><div class="row between wrap"><h2 class="h2">Replay: today's rules on every past game</h2><button class="btn" data-ow="replay" ${RP.busy ? "disabled" : ""}>${RP.busy ? "Working" : d ? "Run again" : "Run the replay"}</button></div>
+<span class="soft sm">A back-test for building the engine. Bets today's rules would not make are taken out and bets they would add are put in. The rules were shaped on these same games, so it flatters them. The Record itself is never changed.</span>
+${RP.msg ? `<span class="tag bad" style="align-self:flex-start;white-space:normal">${esc(RP.msg)}</span>` : ""}
+${d ? `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Level</th><th>As shown</th><th>Stakes</th><th>Replay</th><th>Stakes</th></tr></thead><tbody>${(d.levels || []).map(l => `<tr><td>${esc(l.level)}</td><td>${cell(l.shown)}</td><td>${st(l.shown)}</td><td>${cell(l.replay)}</td><td>${st(l.replay)}</td></tr>`).join("")}<tr><td><b>All</b></td><td><b>${cell(d.shown)}</b></td><td><b>${st(d.shown)}</b></td><td><b>${cell(d.replay)}</b></td><td><b>${st(d.replay)}</b></td></tr></tbody></table></div>
+<span class="soft sm">Picks of the day are counted apart: ${d.apart ? d.apart[0] + " of " + d.apart[1] : "none"}.</span>
+<details class="gl"><summary>Taken out: ${(d.dropped || []).length}</summary><ul class="soft sm">${list(d.dropped, x => `${x[0]} · ${x[1]} · ${x[2]} · <b>${x[3]}</b> · ${x[4]}`)}</ul></details>
+<details class="gl"><summary>Put in: ${(d.added || []).length}</summary><ul class="soft sm">${list(d.added, x => `${x[0]} · ${x[1]} · ${x[2]} · <b>${x[3]}</b> · price ${x[4]}`)}</ul></details>` : ""}</div>`;
+}
 function viewOwner(){
   const head = `<a class="back" href="#picks">Back to picks</a>`;
   if (!ownerKey()) return `${head}<div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1><span class="soft">Only the owner can run research. Paste your owner key once on this device.</span></div>
@@ -1746,7 +1773,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 78</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 79</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1761,6 +1788,7 @@ ${ow.gmsg ? `<span class="tag bad" style="align-self:flex-start;white-space:norm
 <datalist id="lgs">${names.map(n => `<option value="${n}">`).join("")}</datalist>
 <div class="row wrap" style="gap:10px"><button class="btn main" data-ow="runmanual" ${ow.busy ? "disabled" : ""}>Run the research for ${dayLabel(ow.date).toLowerCase() === "today" ? "today" : dayLabel(ow.date)}</button>${ow.fmsg ? `<span class="tag bad">${ow.fmsg}</span>` : ""}</div></div>
 ${learnPanels()}
+${replayPanel()}
 ${obPanel()}
 ${pxPanel()}
 ${ow.learn && ow.learn.review ? reviewNumbers(ow.learn.review.stats) : ""}
@@ -1801,7 +1829,8 @@ async function ownerAct(t){
     try { ow.ping = await engine({action: "ping"}); ow.msg = ""; ow.key = ""; } catch (e) { save("fp_owner", ""); ow.msg = e.message === "Wrong owner key" ? "That key is not right." : esc(say(e)); }
     render(); return ownerOpen();
   }
-  if (a === "forget") { save("fp_owner", ""); ow.ping = null; ow.learn = null; ow.cache = {}; return render(); }
+  if (a === "forget") { save("fp_owner", ""); ow.ping = null; ow.learn = null; ow.cache = {}; RP.data = null; return render(); }
+  if (a === "replay") return loadReplay();
   if (a === "date") { ow.date = t.dataset.id; render(); return ownerOpen(); }
   if (a === "all") { ow.all = !ow.all; return render(); }
   if (a === "reload") { delete ow.cache[ow.date]; return loadGames(); }
@@ -1855,7 +1884,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 78, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 79, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
