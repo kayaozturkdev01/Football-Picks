@@ -93,7 +93,7 @@ a{color:inherit}
 @media (min-width:900px){.safe3{grid-template-columns:repeat(3,1fr)}}
 .gl{border-top:1px solid var(--rule);padding:0}.gl:first-child{border-top:0}.gl summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;font-weight:650}.gl summary::-webkit-details-marker{display:none}.gl summary::after{content:"+";color:var(--soft);font-weight:500;font-size:18px}.gl[open] summary::after{content:"–"}.gl>span{display:block;padding:0 0 14px;max-width:68ch}.gl summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .setl{text-decoration:none;color:inherit}
-.filt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.filtp{gap:14px}.frow{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center}.filtp .seg{margin:0;padding:0}
+.filt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.filtp{gap:14px}.frow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}.filtp .seg{margin:0;padding:0}
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lv{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
 .lv i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
@@ -485,13 +485,21 @@ let unlisted = new Set();
 // The second exchange's prices for each coming game (the US one the owner can use). Shown to the owner only, to tell where a pick can be placed.
 let KS = {};
 const lineKey = p => p.side === "O" || p.side === "U" ? (p.goals ? "o" + String(p.goals[0]).replace(".", "") : null) : (p.side === "H" || p.side === "A") && (p.margin || 1) === 1 ? p.side.toLowerCase() : null;
-// OWNER ONLY (the owner key is saved on this device): whether this exact bet is listed on Kalshi, and what it costs there.
-// The prices on the page come from the international exchange; its US app has a shorter list that we do not read yet.
+// WHERE YOU BET. The site serves Europe and America. A visitor says where they bet (Settings, and on the first visit); the picks then
+// keep to what can be placed there. For the United States that is checked bet by bet against the US exchange we read. For Europe every
+// pick is shown: bookmakers there offer these markets widely, and we cannot check single bookmakers yet.
+const whereMode = () => { const m = load("fp_where", "all"); return m === "us" || m === "eu" ? m : "all"; };
+const usListed = p => { const k = lineKey(p), q = k && KS[p.fixture] && KS[p.fixture][k]; return Array.isArray(q); };
+const whereOk = p => whereMode() !== "us" || p.nobet || !!p.result || started(p) || usListed(p);
+const wherePick = () => `<div class="col" style="gap:10px"><h2 class="h2">Where you bet</h2><div class="seg" role="tablist">${[["all", "Anywhere"], ["us", "United States"], ["eu", "Europe"]].map(([k, n]) => `<button class="day" role="tab" data-where="${k}" aria-pressed="${whereMode() === k}">${n}</button>`).join("")}</div><span class="soft sm">${whereMode() === "us" ? "You see only the picks listed on the US exchange we read." : whereMode() === "eu" ? "You see every pick. We cannot check single bookmakers yet." : "You see every pick."}</span></div>`;
+// Where a pick can be placed. The site serves Europe and America, so every pick stays; inside "Why this bet" it says whether this exact
+// bet is listed on the US exchange we read, and at what price. The exchange is named only to the owner (owner key saved on this device).
 function placeNote(p){
-  if (!ownerKey() || p.nobet || p.result || !p.fixture || started(p)) return "";
-  const k = lineKey(p), q = k && KS[p.fixture] && KS[p.fixture][k], cost = Array.isArray(q) ? Math.round(p.side === "U" ? 100 - q[0] : q[1]) : null;
-  return `<span class="xs soft" style="grid-column:1/-1">Owner: ${cost != null ? `Kalshi lists this bet, at ${cost}%.` : "Kalshi does not list this bet."} The Polymarket US app is not checked yet.</span>`;
+  if (p.nobet || p.result || !p.fixture || started(p)) return "";
+  const k = lineKey(p), q = k && KS[p.fixture] && KS[p.fixture][k], cost = Array.isArray(q) ? Math.round(p.side === "U" ? 100 - q[0] : q[1]) : null, who = ownerKey() ? "Kalshi" : "a US exchange";
+  return `<span class="xs soft" style="grid-column:1/-1">${cost != null ? `In the US: listed on ${who}, at ${cost}%.` : `In the US: not listed on ${ownerKey() ? "Kalshi" : "the exchange we read"}.`}</span>`;
 }
+
 function myLeagues(){ return load("fp_leagues", null); }
 function leagueOn(n){ const l = myLeagues(); return !l || l[n] !== false; }
 function setTheme(t){ if (t) document.documentElement.dataset.theme = t; }
@@ -682,7 +690,7 @@ const openWhy = new Set(); let picksSort = ["ko", "likely", "value"].includes(lo
 // The risk levels the visitor wants to see on the Picks page. Kept on the device. All four are on to start with.
 const ALL_LV = () => new Set(LEVELS.map(l => l[0]));
 let filtOpen = false;
-const SORTS = [["ours", "Biggest games first"], ["ko", "By kick-off time"], ["likely", "Likeliest to win first"], ["value", "Best price for the chance first"]];
+const SORTS = [["ours", "Top games"], ["ko", "Kick-off time"], ["likely", "Most likely"], ["value", "Best value"]];
 let picksLv = (() => { const a = load("fp_lv", null), s = new Set((Array.isArray(a) ? a : []).filter(k => LEVELS.some(l => l[0] === k))); return s.size ? s : ALL_LV(); })();
 const lvAll = () => picksLv.size === LEVELS.length;
 // Our own order puts league games in the top divisions (and European and international games) first, then domestic cup games, then second divisions.
@@ -767,10 +775,10 @@ function viewPicks(){
   const bigPassed = (past ? [] : passedOn(day).filter(p => isBig(p) && !earlyLean(p)).map(passedCard).filter(p => p && !overdue(p))).concat(leans);
   const over = past ? [] : mine.filter(p => p.result && !p.pulled), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && !p.pulled && overdue(p));
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
-  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), recN = all.filter(starred).length, base = picksTab === "rec" ? all.filter(starred) : all, lvN = k => base.filter(p => !p.nobet && p.level === k).length, showing = lvAll() ? base : base.filter(p => !p.nobet && picksLv.has(p.level));
+  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), recN = all.filter(starred).length, placed = all.filter(whereOk), offN = all.length - placed.length, base = picksTab === "rec" ? placed.filter(starred) : placed, lvN = k => base.filter(p => !p.nobet && p.level === k).length, showing = lvAll() ? base : base.filter(p => !p.nobet && picksLv.has(p.level));
   const ops = past || day !== TODAY ? [] : openings(), liveTab = picksTab === "live" && !past && day === TODAY;
   // What the Filter button says while it is closed: how many choices differ from the usual, and which.
-  const fParts = [liveTab ? "In play" : picksTab === "rec" ? "Recommended" : "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), picksSort === "ours" ? "" : (SORTS.find(x => x[0] === picksSort) || [])[1] || ""].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
+  const fParts = [liveTab ? "Live now" : picksTab === "rec" ? "Recommended" : "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), picksSort === "ours" ? "" : (SORTS.find(x => x[0] === picksSort) || [])[1] || ""].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || tierOf(a) - tierOf(b) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
   if (liveTab) body = ops.length ? ops.map(openingCard).join("") : `<div class="panel" style="align-items:flex-start"><h2 class="h2">No openings right now</h2><p class="soft">One shows here while a game is being played, when a side with a real reason to win is level or a goal down before the 75th minute, with eleven men. We give our chance from there and the price it is worth buying under. You check the live price.</p></div>`;
   else if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets an early look first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
@@ -792,11 +800,11 @@ function viewPicks(){
 ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">today so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
-${!past && (all.length || ops.length || liveTab) ? `<div class="filt"><button class="more" data-filt="1" aria-expanded="${filtOpen}" style="min-height:40px">Filter${fN ? " · " + fN : ""}</button>${fSum ? `<span class="soft sm">${fSum}</span>` : ""}${fN ? `<button class="more" data-filt="reset" style="min-height:40px">Clear</button>` : ""}</div>
+${!past && (all.length || ops.length || liveTab) ? `<div class="filt"><button class="more" data-filt="1" aria-expanded="${filtOpen}" style="min-height:40px">Filter and sort${fN ? " · " + fN : ""}</button>${fSum ? `<span class="soft sm">${fSum}</span>` : ""}${fN ? `<button class="more" data-filt="reset" style="min-height:40px">Clear</button>` : ""}${offN ? `<span class="soft sm">${offN} not listed in the US ${offN > 1 ? "are" : "is"} hidden. <a class="go" href="#settings">Change</a></span>` : ""}</div>
 ${filtOpen ? `<div class="panel filtp">
-<div class="frow"><span class="soft sm">Games</span><div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All (${all.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button>${day === TODAY ? `<button class="day" role="tab" data-pview="live" aria-pressed="${liveTab}">In play${ops.length ? " (" + ops.length + ")" : ""}</button>` : ""}</div></div>
+<div class="frow"><span class="soft sm">Show</span><div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All picks (${placed.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button>${day === TODAY ? `<button class="day" role="tab" data-pview="live" aria-pressed="${liveTab}">Live now${ops.length ? " (" + ops.length + ")" : ""}</button>` : ""}</div></div>
 <div class="frow"><span class="soft sm">Risk</span><div class="lvbar" role="group" aria-label="Risk levels to show">${LEVELS.map(([k, name]) => `<button class="lv ${k}" data-lv="${k}" aria-pressed="${picksLv.has(k)}"><i></i>${name}<span class="num">${lvN(k)}</span></button>`).join("")}</div></div>
-<div class="frow"><span class="soft sm">Order</span><label class="sortby"><select data-sort="1" aria-label="Order of the list">${SORTS.map(([k, t]) => `<option value="${k}"${picksSort === k ? " selected" : ""}>${t}</option>`).join("")}</select></label></div></div>` : ""}` : ""}
+<div class="frow"><span class="soft sm">Sort by</span><div class="seg" role="group" aria-label="Sort the list by">${SORTS.map(([k, t]) => `<button class="day" data-sortk="${k}" aria-pressed="${picksSort === k}">${t}</button>`).join("")}</div></div></div>` : ""}` : ""}
 <div class="list">${body}</div>
 ${over.length || due.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Finished ${day === TODAY ? "today" : "that day"}: ${overWon} won, ${over.length - overWon} lost${due.length ? ", " + due.length + (due.length > 1 ? " results" : " result") + " due" : ""}</h2><a class="go" href="#record">Full record</a></div><div class="panel" style="gap:0">${over.slice().sort((a, b) => (a.result === "Won" ? 0 : 1) - (b.result === "Won" ? 0 : 1) || levelRank(a.level) - levelRank(b.level)).concat(due).map(doneLine).join("")}</div>${due.length ? `<span class="soft sm">A result is marked once the game is fully over. A cup game that goes to extra time or penalties takes longer, but the bet is still settled on the score after 90 minutes.</span>` : ""}</div>` : ""}
 ${past ? "" : slip()}
@@ -1110,7 +1118,7 @@ function ladder(ids){
 function readyCombos(pool){
   // Every way of joining 2 to 5 of the day's picks (one per game), sorted into the four risk levels by value.
   // No pick is used in more than two combos. Each level leads with a combo that shares no pick with any other, where the day has enough picks for it.
-  const P = pool.filter(x => x.kind !== "daily").sort((x, y) => tierOf(x) - tierOf(y) || (isBig(y) ? 1 : 0) - (isBig(x) ? 1 : 0) || y.chance - x.chance).slice(0, 12), all = [], out = [], used = {}, lead = {}, kept = {};
+  const P = pool.filter(x => x.kind !== "daily" && whereOk(x)).sort((x, y) => tierOf(x) - tierOf(y) || (isBig(y) ? 1 : 0) - (isBig(x) ? 1 : 0) || y.chance - x.chance).slice(0, 12), all = [], out = [], used = {}, lead = {}, kept = {};
   const walk = (from, legs, c, pr) => {
     if (legs.length >= 2) all.push({ids: legs.map(x => x.id), chance: c * 100, value: c / pr});
     if (legs.length >= 5) return;
@@ -1373,13 +1381,15 @@ function viewSettings(){
   const go = (name, sub, href) => `<a class="line setl" href="${href}"><span class="col" style="gap:2px"><b style="font-weight:650">${name}</b>${sub ? `<span class="soft sm">${sub}</span>` : ""}</span><span class="go" aria-hidden="true">Open</span></a>`;
   return `<a class="back" href="#picks">Back to picks</a>
 <h1 class="h1">Settings</h1>
+${wherePick()}
 ${oddsPick()}
 <div class="panel" style="gap:0">${go("Your leagues", on + " of " + all + " on", "#leagues")}${go("How it works", "", "#guide")}${go("Bet safely", "", "#safe")}</div>`;
 }
 function viewLeagues(isFirst){
   const done = `<a class="btn main" href="#picks" data-done="1" style="align-self:flex-start;padding:0 28px">${isFirst ? "Show me today's picks" : "Done"}</a>`;
   return `${isFirst ? `<div class="col" style="gap:10px"><h1 class="h1">Football picks, with the reasons shown</h1><p class="soft" style="max-width:62ch">We research every game and show a pick only where our chance beats the price. Every pick comes with its reasons, and every result goes on the record, won or lost. Estimates, not guarantees. 18+ only.</p></div>
-${done}` : `<a class="back" href="#settings">Back to settings</a>`}
+${done}
+${wherePick()}` : `<a class="back" href="#settings">Back to settings</a>`}
 <div class="col" style="gap:6px">${isFirst ? `<h2 class="h2">What do you follow?</h2>` : `<h1 class="h1">Your leagues</h1>`}<span class="soft">Leagues, cups and international football across Europe. Turn off what you don't follow.</span></div>
 ${isFirst ? "" : done}
 ${DATA.leagues.map(([g, names]) => { const on = names.filter(leagueOn).length; return `<div class="col" style="gap:10px"><div class="row between"><h2 class="h2">${g}</h2><button class="more" data-group="${g}" style="min-height:0">${on ? "Turn all off" : "Turn all on"}</button></div>
@@ -1546,7 +1556,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 65</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 66</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1660,11 +1670,12 @@ const ownBy = {};
 document.addEventListener("click", e => {
   const sm = e.target.closest("[data-why]"); if (sm) { const id = sm.dataset.why; if (openWhy.has(id)) openWhy.delete(id); else openWhy.add(id); render(); return; }
   const card = e.target.closest("[data-go]"); if (card && !e.target.closest("a,button,input,label,select,summary")) { location.hash = "#" + card.dataset.go; return; }
-  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-lv],[data-filt],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
+  const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-lv],[data-filt],[data-sortk],[data-where],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
   if (t.dataset.ailive) { aiLive(betState(t.dataset.ailive), true); return; }
   if (t.dataset.aitoggle) { save("fp_ai_live", !aiOn()); render(); if (aiOn()) aiSweep(); return; }
   if (t.dataset.span) { recSpan = t.dataset.span; render(); return; }
   if (t.dataset.odds) { save("fp_odds", t.dataset.odds); render(); return; }
+  if (t.dataset.where) { save("fp_where", t.dataset.where); render(); return; }
   if (t.dataset.slip) {
     if (t.dataset.slip === "clear") { own = []; betErr = ""; slipOpen = false; render(); return; }
     if (t.dataset.slip === "open" || t.dataset.slip === "close") { slipOpen = t.dataset.slip === "open"; betErr = ""; render(); return; }
@@ -1691,6 +1702,7 @@ document.addEventListener("click", e => {
   if (t.dataset.rec) recLevel = t.dataset.rec;
   else if (t.dataset.ctab) comboTab = t.dataset.ctab;
   else if (t.dataset.pview) picksTab = t.dataset.pview;
+  else if (t.dataset.sortk) { picksSort = t.dataset.sortk; save("fp_sort", picksSort); }
   else if (t.dataset.filt) { if (t.dataset.filt === "reset") { picksTab = "all"; picksLv = ALL_LV(); save("fp_lv", [...picksLv]); picksSort = "ours"; save("fp_sort", picksSort); } else filtOpen = !filtOpen; }
   else if (t.dataset.lv) { const k = t.dataset.lv; if (k === "all") picksLv = ALL_LV(); else { if (picksLv.has(k)) picksLv.delete(k); else picksLv.add(k); if (!picksLv.size) picksLv = ALL_LV(); } save("fp_lv", [...picksLv]); }
   else if (t.dataset.group) { const names = (DATA.leagues.find(g => g[0] === t.dataset.group) || [0, []])[1], on = names.some(leagueOn), l = myLeagues() || {}; names.forEach(n => l[n] = !on); save("fp_leagues", l); }
