@@ -779,7 +779,14 @@ function viewPicks(){
   const bigPassed = (past ? [] : passedOn(day).filter(p => isBig(p) && !earlyLean(p)).map(passedCard).filter(p => p && !overdue(p))).concat(leans);
   const over = past ? [] : mine.filter(p => p.result && !p.pulled), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && !p.pulled && overdue(p));
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
-  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), recN = all.filter(starred).length, placed = all.filter(whereOk), offN = all.length - placed.length, base = picksTab === "rec" ? placed.filter(starred) : placed, lvN = k => base.filter(p => !p.nobet && p.level === k).length, showing = lvAll() ? base : base.filter(p => !p.nobet && picksLv.has(p.level));
+  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), placed = all.filter(whereOk), recN = placed.filter(starred).length, offN = all.length - placed.length, base = picksTab === "rec" ? placed.filter(starred) : placed, lvN = k => base.filter(p => !p.nobet && p.level === k).length, showing = lvAll() ? base : base.filter(p => !p.nobet && picksLv.has(p.level));
+  // What the day's list is made of, in the words the cards use. The five parts add up to the list.
+  const kN = {nobet: placed.filter(p => p.nobet).length, early: placed.filter(p => !p.nobet && p.noprice).length, day: placed.filter(p => !p.nobet && !p.noprice && p.kind === "daily").length};
+  kN.high = placed.length - recN - kN.nobet - kN.early - kN.day;
+  const kSay = [recN ? recN + " recommended" : "", kN.day ? kN.day + (kN.day > 1 ? " picks" : " pick") + " of the day" : "", kN.high ? kN.high + " with the price too high" : "", kN.early ? kN.early + (kN.early > 1 ? " early looks" : " early look") : "", kN.nobet ? kN.nobet + " no bet" : ""].filter(Boolean);
+  const gN = placed.length + (placed.length === 1 ? " game" : " games") + " to play";
+  const daySays = !placed.length ? "No picks listed where you bet" : recN === placed.length ? gN + ", " + (recN === 1 ? "recommended" : recN === 2 ? "both recommended" : "all recommended") : gN + ": " + kSay.join(", ");
+  const restSays = [kN.day ? "picks of the day, which are higher risk" : "", kN.high ? "picks whose price has gone too high" : "", kN.early ? "early looks with no price yet" : "", kN.nobet ? "games we passed on" : ""].filter(Boolean);
   const ops = past || day !== TODAY ? [] : openings(), liveTab = picksTab === "live" && !past && day === TODAY;
   // What the Filter button says while it is closed: how many choices differ from the usual, and which.
   const fParts = [liveTab ? "Live now" : picksTab === "rec" ? "Recommended" : "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), picksSort === "ours" ? "" : (SORTS.find(x => x[0] === picksSort) || [])[1] || ""].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
@@ -800,13 +807,14 @@ function viewPicks(){
   }
   return `${kindTabs("singles")}
 <div class="row between wrap" style="align-items:flex-end;gap:16px">
-<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? recN + " recommended out of " + all.length + " game" + (all.length > 1 ? "s" : "") + " still to play" : over.length || due.length ? "All of today's picks have finished" : "No picks")}</span></div>
+<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft">${past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? daySays : over.length || due.length ? "All of today's picks have finished" : "No picks")}</span></div>
 ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">today so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && (all.length || ops.length || liveTab) ? `<div class="filt"><button class="more" data-filt="1" aria-expanded="${filtOpen}" style="min-height:40px">Filter and sort${fN ? " · " + fN : ""}</button>${fSum ? `<span class="soft sm">${fSum}</span>` : ""}${fN ? `<button class="more" data-filt="reset" style="min-height:40px">Clear</button>` : ""}${offN ? `<span class="soft sm">${offN} not listed in the US ${offN > 1 ? "are" : "is"} hidden. <a class="go" href="#settings">Change</a></span>` : ""}</div>
 ${filtOpen ? `<div class="panel filtp">
-<div class="frow"><span class="soft sm">Show</span><div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All picks (${placed.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button>${day === TODAY ? `<button class="day" role="tab" data-pview="live" aria-pressed="${liveTab}">Live now${ops.length ? " (" + ops.length + ")" : ""}</button>` : ""}</div></div>
+<div class="frow"><span class="soft sm">Show</span><div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All games (${placed.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button>${day === TODAY ? `<button class="day" role="tab" data-pview="live" aria-pressed="${liveTab}">Live now${ops.length ? " (" + ops.length + ")" : ""}</button>` : ""}</div></div>
+<div class="frow"><span></span><span class="soft sm">★ Recommended is a pick at a fair price or better, for your usual stake. ${restSays.length ? "All games adds " + (restSays.length > 1 ? restSays.slice(0, -1).join(", ") + " and " + restSays[restSays.length - 1] : restSays[0]) + "." : "Today every game listed is recommended."}</span></div>
 <div class="frow"><span class="soft sm">Risk</span><div class="lvbar" role="group" aria-label="Risk levels to show">${LEVELS.map(([k, name]) => `<button class="lv ${k}" data-lv="${k}" aria-pressed="${picksLv.has(k)}"><i></i>${name}<span class="num">${lvN(k)}</span></button>`).join("")}</div></div>
 <div class="frow"><span class="soft sm">Sort by</span><div class="seg" role="group" aria-label="Sort the list by">${SORTS.map(([k, t]) => `<button class="day" data-sortk="${k}" aria-pressed="${picksSort === k}">${t}</button>`).join("")}</div></div></div>` : ""}` : ""}
 <div class="list">${body}</div>
@@ -1291,7 +1299,8 @@ ${sec("What the numbers mean", "", `<div class="panel" style="gap:0">
 ${line("Our chance", "How often we think the bet wins. 80% means about 8 times in 10. It still loses 2 times in 10.")}
 ${line("Price", "What the bookmakers charge, shown the same way. It is how often the bet has to win just to break even.")}
 ${line("The bar", "The green run is our chance. The amber post is the price. Green past the post means our chance is above the price.")}
-${line("★ Recommended", "We think the price is fair or better. A pick without a star is one we would not pay that price for.")}
+${line("★ Recommended", "A pick at a fair price or better, for your usual stake. The count at the top of Picks says how many of the day's games have one.")}
+${line("All games", "Everything listed for the day: the recommended picks, the picks of the day, picks whose price has gone too high since we chose them, and big games we passed on.")}
 ${line("Good price, Slight edge, Fair price", "How our chance compares with the price. All three get a star. Price a bit high and Price too high do not.")}
 ${line("The number after the verdict", "Fair price +2 means our chance is 2 points above the price. It is the number the engine picks on.")}
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
@@ -1419,13 +1428,14 @@ ${done}`;
 /* ----- ask the AI: owner only for now, because every question spends credit ----- */
 const chat = {list: [], text: "", busy: false, pick: "", err: ""};
 function viewAsk(){
+  if (offline && !live) return `<div class="panel" style="align-items:flex-start"><h2 class="h2">Ask AI cannot work here</h2><p class="soft">This copy cannot reach the engine, so a question typed here gets no answer. Ask on the real site.</p><div class="row wrap" style="gap:10px"><a class="btn main" href="https://kayaozturkdev01.github.io/Football-Picks/#ask" target="_blank" rel="noopener">Open the real site</a><button class="btn" data-retry="1">Try again</button></div></div>`;
   if (!ownerKey()) return `<a class="back" href="#picks">Back to picks</a><div class="col" style="gap:6px"><h1 class="h1">Ask the AI</h1><span class="soft">Ask AI is for the owner for now. Sign in with the owner key on this device, then come back here. The key is kept per browser, so each new browser or app needs it once.</span></div><a class="btn" href="#owner" style="align-self:flex-start">Sign in as owner</a>`;
   const about = chat.pick ? byId(chat.pick) : null;
   const tips = about ? ["What is the biggest risk with this bet?", "Has anything changed in the team news?", "Is there a better bet on this game?"] : ["Which of today's picks is the strongest?", "Which pick has the best price?", "What should I check before kickoff?"];
   return `<div class="col" style="gap:4px"><h1 class="h1">Ask the AI</h1><span class="soft">Ask about any pick or game. It reads the picks on the site and can look up fresh news. Each question costs a few cents.</span></div>
 ${about ? `<div class="row wrap" style="gap:8px"><span class="tag good" style="white-space:normal">Asking about: ${about.pick}, ${about.match}</span><button class="more" data-chat="nopick" style="min-height:0">Ask about everything</button></div>` : ""}
 <div class="col chatlog" style="gap:10px">${chat.list.length ? chat.list.map(m => `<div class="msg ${m.role === "user" ? "me" : "ai"}"><span class="xs soft">${m.role === "user" ? "You" : "AI"}</span><p>${esc(m.text)}</p></div>`).join("") : `<div class="row wrap" style="gap:8px">${tips.map(t => `<button class="btn" data-chat="tip" data-id="${esc(t)}" style="height:auto;min-height:44px;padding:8px 14px;text-align:left">${t}</button>`).join("")}</div>`}
-${chat.busy ? `<div class="msg ai"><span class="xs soft">AI</span><p class="soft">Thinking. This can take up to a minute.</p></div>` : ""}${chat.err ? `<span class="tag bad" style="align-self:flex-start;white-space:normal">${chat.err}</span>` : ""}</div>
+${chat.busy ? `<div class="msg ai"><span class="xs soft">AI</span><p class="soft">Thinking. About ten seconds, a little longer when it looks up news.</p></div>` : ""}${chat.err ? `<span class="tag bad" style="align-self:flex-start;white-space:normal">${chat.err}</span>` : ""}</div>
 <div class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="chatbox" data-f="chat" rows="2" placeholder="Type your question" aria-label="Your question" style="height:auto;padding:12px 14px;resize:vertical">${esc(chat.text)}</textarea><button class="btn main" data-chat="send" ${chat.busy ? "disabled" : ""}>Ask</button></div>
 ${chat.list.length ? `<button class="more" data-chat="clear" style="min-height:0">Start a new conversation</button>` : ""}`;
 }
@@ -1435,7 +1445,7 @@ async function chatAct(t){
   if (a === "clear") { chat.list = []; chat.err = ""; return render(); }
   const q = (a === "tip" ? t.dataset.id : chat.text).trim(); if (!q || chat.busy) return;
   const history = chat.list.slice(-6); chat.list.push({role: "user", text: q}); chat.text = ""; chat.busy = true; chat.err = ""; render();
-  try { const r = await engine({action: "ask", question: q, pick: chat.pick, history}); chat.list.push({role: "assistant", text: r.answer}); } catch (e) { chat.err = esc(say(e)); }
+  try { const r = await engine({action: "ask", question: q, pick: chat.pick, history}); chat.list.push({role: "assistant", text: r.answer}); } catch (e) { chat.list.pop(); chat.text = q; chat.err = e instanceof TypeError ? "Your question did not reach the engine. Check the connection, then press Ask again." : esc(say(e)); }
   chat.busy = false; render(); const box = document.getElementById("chatbox"); if (box) box.focus();
 }
 
@@ -1575,7 +1585,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 72</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 73</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1683,7 +1693,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 72, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 73, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
