@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 82)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 84)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -463,9 +463,10 @@ async function loadRemote(quiet){
       if (Array.isArray(ex.win) && ex.win.length >= 2 && (ex.win[0] === "H" || ex.win[0] === "A")) o.win = ex.win; // the favourite to win, a recommended bet of its own: [side, price, our chance]
       if (Array.isArray(ex.win2) && ex.win2.length >= 2 && (ex.win2[0] === "H" || ex.win2[0] === "A")) o.win2 = ex.win2;
       if (Array.isArray(ex.mwin) && ex.mwin.length >= 2 && (ex.mwin[0] === "H" || ex.mwin[0] === "A")) o.mwin = ex.mwin; // the side that has to win, to win: [side, price, our chance] // the same side to win by two or more: [side, price]
-      // THE REPLAY MARKS (a private prototype, at the owner's word): rp.out is a settled pick today's rules would not make; rp.win and rp.win2 are
+      // THE REPLAY MARKS (a private prototype, at the owner's word; used only in the owner's own browser, where the owner key is saved: every other visitor
+      // gets the picks exactly as they were shown): rp.out is a settled pick today's rules would not make; rp.win and rp.win2 are
       // favourite bets today's rules would have added to a past game, with that game's final score. A real stamp on the row always comes first.
-      if (ex.rp && typeof ex.rp === "object") { const rp = ex.rp, fav = v => Array.isArray(v) && v.length >= 2 && (v[0] === "H" || v[0] === "A");
+      if (ex.rp && typeof ex.rp === "object" && load("fp_owner", "")) { const rp = ex.rp, fav = v => Array.isArray(v) && v.length >= 2 && (v[0] === "H" || v[0] === "A");
         o.rp = {out: rp.out === true}; if (!o.win && fav(rp.win)) { o.win = rp.win; o.rp.win = true; } if (!o.win2 && fav(rp.win2)) { o.win2 = rp.win2; o.rp.win2 = true; }
         if (/^\d+-\d+$/.test(String(rp.score || ""))) o.fscore = String(rp.score); }
       if (+ex.out > 0) o.outside = +ex.out; // the gap an exception pick had to clear (p.out is the team news)
@@ -688,8 +689,8 @@ function otherBets(p){
 
 /* ----- screens ----- */
 function dayResults(g, level, plain){
-  const l = DATA.picks.filter(p => p.day === g && p.result && inRec(p) && (!level || level === "all" || p.level === level)), w = l.filter(p => p.result === "Won").length;
-  return `<div class="col" style="gap:10px">${plain ? `<span class="soft sm">Singles: ${w} won out of ${l.length}</span>` : `<h2 class="h2">${toDate(g).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}: ${w} won out of ${l.length}</h2>`}<div class="panel" style="gap:0">${l.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft xs">${p.match.replace(" v ", " " + p.score + " ")}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : "lost"}" style="min-width:40px;text-align:right">${p.result}</span></span></a>`).join("")}</div></div>`;
+  const l = DATA.picks.filter(p => p.day === g && p.result && inRec(p) && (!level || level === "all" || p.level === level)).concat(favItems().filter(x => x.day === g && (!level || level === "all" || x.level === level))), w = l.filter(p => p.result === "Won").length;
+  return `<div class="col" style="gap:10px">${plain ? `<span class="soft sm">Singles: ${w} won out of ${l.length}</span>` : `<h2 class="h2">${toDate(g).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}: ${w} won out of ${l.length}</h2>`}<div class="panel" style="gap:0">${l.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(p => `<a class="line" href="#pick-${p.pid || p.id}" style="text-decoration:none"><span class="col"><b style="font-weight:650">${p.pick}</b><span class="soft xs">${p.match.replace(" v ", " " + p.score + " ")}, price ${cents(p.price)}</span></span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.result === "Won" ? "won" : "lost"}" style="min-width:40px;text-align:right">${p.result}</span></span></a>`).join("")}</div></div>`;
 }
 // What the research found, on the card itself: the reason in one sentence, then the three findings that matter most.
 // For a goals bet, the reason shown is about goals: how often this very bet landed in each side's recent games, and how many goals their
@@ -742,7 +743,7 @@ const favRes = (p, by) => { const w = favOf(p, by), m = /^(\d+)-(\d+)/.exec(p.sc
 const favLevel = (w, by) => { const pr = Math.round(w[1]); return by === 2 ? (pr >= 70 ? "low" : "bal") : ((+w[2] || pr) >= 70 ? "low" : "bal"); };
 const favRow = (p, by) => { const w = favOf(p, by); if (!w) return ""; const r = favRes(p, by), pr = Math.round(w[1]); return `<span class="favline"><span class="tag plain">${by === 2 ? "Favourite by two" : by === 3 ? "Has to win" : "Favourite to win"}</span><b>${favTeam(p, w)} to win${by === 2 ? " by two or more" : ""}</b><span class="soft sm">price ${pr}</span>${by === 1 ? "" : chip(favLevel(w, by))}${r ? `<span class="${r === "Won" ? "won" : "lost"} sm">${r}</span>` : ""}</span>`; };
 const favItems = () => DATA.picks.filter(p => !p.pulled && p.day <= TODAY).flatMap(p => [1, 3, 2].map(by => { const w = favOf(p, by), r = favRes(p, by); if (!w || !r) return null; const pr = Math.round(w[1]);
-  return {id: p.id + "-fav" + by, day: p.day, league: p.league, match: p.match, ko: p.ko, pick: favTeam(p, w) + " to win" + (by === 2 ? " by two or more" : ""), result: r, score: p.score || p.fscore, price: pr, chance: by !== 2 && +w[2] ? +w[2] : pr, level: favLevel(w, by), fav: by}; }).filter(Boolean));
+  return {id: p.id + "-fav" + by, day: p.day, league: p.league, match: p.match, ko: p.ko, pick: favTeam(p, w) + " to win" + (by === 2 ? " by two or more" : ""), result: r, score: p.score || p.fscore, price: pr, chance: by !== 2 && +w[2] ? +w[2] : pr, level: favLevel(w, by), fav: by, pid: p.id}; }).filter(Boolean));
 const favLine = p => (p.pulled ? "" : favRow(p, 1) + favRow(p, 3) + favRow(p, 2));
 function reasonNote(p){
   // A pick outside the first divisions: it is there because it cleared a higher bar.
@@ -782,7 +783,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${kt(p)}</span>
 <span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " : "Leaned ") + p.pick : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${kt(p)}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${fold}</div>`;
+<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -809,7 +810,7 @@ const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#pic
 function viewPicks(){
   const todays = DATA.picks.filter(p => p.day === day && ready(p)), mine = todays.filter(p => leagueOn(p.league));
   const busy = DATA.picks.filter(p => p.day === day && !ready(p) && isBusy(p));
-  const fin = DATA.picks.filter(p => p.day === TODAY && p.result && inRec(p)), won = fin.filter(p => p.result === "Won").length;
+  const fin = DATA.picks.filter(p => p.day === TODAY && p.result && inRec(p)).concat(favItems().filter(x => x.day === TODAY)), won = fin.filter(p => p.result === "Won").length;
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
   let body;
   own = own.filter(id => { const p = legOf(id); return p && p.day === day && !p.result && !betOf(id); });
@@ -1446,11 +1447,10 @@ function viewRecord(combos){
   const keep = x => !one || x.day === one, S = recItems(false).filter(keep), C = recItems(true).filter(keep);
   const first = DATA.picks.filter(p => p.result && inRec(p)).map(p => p.day).sort()[0], listDay = one ? (had(one) ? one : "") : had(TODAY) ? TODAY : had(yd) ? yd : "";
   const leftS = DATA.picks.filter(p => p.day === TODAY && counted(p) && !p.result).length;
-  return `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">${today ? (isT ? "today, " : "") + longDay(one) : "since launch" + (first ? " on " + toDate(first).toLocaleDateString("en-GB", {day:"numeric", month:"long"}) : "")}</span></h1><span class="soft">${combos ? "Every ready-made combo we showed is counted, won or lost. Each level has its own line, and the levels are also added together step by step." : (REPLAY() ? "A replay of the engine as it stands today, on every game so far." : "Every pick we showed is counted, won or lost.") + " Each level has its own line, and the levels are also added together step by step. The big number is Low risk and Balanced."}</span></div>
-${REPLAY() && combos === false ? `<div class="rnote"><b>This is a replay, not the list of picks as they were shown.</b> It runs today's rules over every past game: bets those rules would not make are left out, and the favourite bets they would have added are counted in. The rules were shaped on these same games, so the numbers flatter them.</div>` : ""}
+  return `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">${today ? (isT ? "today, " : "") + longDay(one) : "since launch" + (first ? " on " + toDate(first).toLocaleDateString("en-GB", {day:"numeric", month:"long"}) : "")}</span></h1><span class="soft">${combos ? "Every ready-made combo we showed is counted, won or lost. Each level has its own line, and the levels are also added together step by step. The big number is Low risk and Balanced." : (REPLAY() ? "" : "Every pick we showed is counted, won or lost. ") + "Each level has its own line, and the levels are also added together step by step. The big number is Low risk and Balanced."}</span></div>
 ${recTabs(combos, "record")}
 <div class="seg" role="tablist"><button class="day" role="tab" data-span="all" aria-pressed="${!today}">Since launch</button>${wk.map(d => `<button class="day" role="tab" data-span="${d}" aria-pressed="${one === d}">${d === TODAY ? "Today" : toDate(d).toLocaleDateString("en-GB", {weekday:"short"})}</button>`).join("")}</div>
-${combos ? recBlock("Combos", C, TODAY < COMBO_FROM ? "Counting starts on " + longDay(COMBO_FROM) + "." : today ? (isT ? "No combo has finished today yet" : "No combo finished on " + dayName) : "", false, true) : recBlock("Singles", S, today ? (!isT ? "No single finished on " + dayName : leftS ? "No single has finished today yet. " + leftS + " still to play." : "No singles today") : "", true, true)}
+${combos ? recBlock("Combos", C, TODAY < COMBO_FROM ? "Counting starts on " + longDay(COMBO_FROM) + "." : today ? (isT ? "No combo has finished today yet" : "No combo finished on " + dayName) : "", true, true) : recBlock("Singles", S, today ? (!isT ? "No single finished on " + dayName : leftS ? "No single has finished today yet. " + leftS + " still to play." : "No singles today") : "", true, true)}
 ${!combos ? (() => { const w = DATA.picks.filter(p => ready(p) && p.pulled && (!one || p.day === one) && p.day <= TODAY), done = w.filter(p => p.result), won = done.filter(p => p.result === "Won").length; return w.length ? `<div class="panel" style="gap:4px"><b style="font-weight:650">Withdrawn before kick-off: ${w.length}</b><span class="soft sm">Picks on a side to win that we took back when the confirmed line-up left out four or more of its usual eleven. They are not counted above.${done.length ? " Of the " + done.length + " that have finished, " + won + " would have won and " + (done.length - won) + " would have lost." : ""}</span></div>` : ""; })() : ""}
 ${!combos ? (() => { const cnt = by => { const w = DATA.picks.filter(p => favOf(p, by) && !p.pulled && (!one || p.day === one) && favRes(p, by)); return {n: w.length, won: w.filter(p => favRes(p, by) === "Won").length, avg: w.length ? Math.round(w.reduce((t, p) => t + +favOf(p, by)[1], 0) / w.length) : 0}; }, a = cnt(1), b = cnt(2), c = cnt(3), parts = [a.n ? `favourites to win ${a.won} of ${a.n}` : "", b.n ? `by two or more ${b.won} of ${b.n}` : "", c.n ? `sides that had to win ${c.won} of ${c.n}` : ""].filter(Boolean).join(", "); return parts ? `<div class="panel" style="gap:4px"><b style="font-weight:650">${parts.charAt(0).toUpperCase() + parts.slice(1)}</b><span class="soft sm">Bets of their own beside the main pick.${a.n ? ` Favourites to win: games where the bookmakers make one side 75 in 100 or more, average price ${a.avg}, so ${a.avg} in 100 have to win to break even.` : ""}${b.n ? ` By two or more: average price ${b.avg}.` : ""}${c.n ? ` Sides that had to win: favourites under 75 with clearly more riding on the game, average price ${c.avg}.` : ""} They are also counted in the singles above.</span></div>` : ""; })() : ""}
 ${!combos && !today ? recLeagues(S) + recReason() : ""}
@@ -1758,14 +1758,14 @@ function healthPanel(){
 }
 // THE REPLAY, for the owner only: every settled game run through today's rules, beside the picks as they were really shown.
 // It comes from a function that needs the owner key. It is a back-test and never touches the Record.
-const RP = {data: null, busy: false, msg: ""};
+const RP = {data: null, versions: [], busy: false, msg: ""};
 async function loadReplay(){
   if (RP.busy) return; RP.busy = true; RP.msg = ""; render();
   try {
     const r = await fetch(SB.url + "/functions/v1/replay", {method: "POST", headers: {"Content-Type": "application/json", apikey: SB.key, "x-admin-key": ownerKey()}, body: "{}"});
     let out = null; try { out = await r.json(); } catch (e) {}
     if (!r.ok || !out || !out.replay) throw new Error(out && out.error ? out.error : "The replay answered " + r.status);
-    RP.data = out.replay;
+    RP.data = out.replay; RP.versions = Array.isArray(out.versions) ? out.versions : [];
   } catch (e) { RP.msg = say(e); }
   RP.busy = false; render();
 }
@@ -1773,11 +1773,12 @@ function replayPanel(){
   const d = RP.data, cell = a => a && a[1] ? `${a[0]} of ${a[1]} (${Math.round(100 * a[0] / a[1])}%)` : "none", st = a => a && a[1] ? (a[2] >= 0 ? "+" : "") + (+a[2]).toFixed(1) : "";
   const list = (rows, f) => (rows || []).map(x => `<li>${f(x.map(v => esc(String(v == null ? "" : v))))}</li>`).join("");
   return `<div class="panel" id="rppanel"><div class="row between wrap"><h2 class="h2">Replay: today's rules on every past game</h2><button class="btn" data-ow="replay" ${RP.busy ? "disabled" : ""}>${RP.busy ? "Working" : d ? "Run again" : "Run the replay"}</button></div>
-<span class="soft sm">A back-test for building the engine. Bets today's rules would not make are taken out and bets they would add are put in. The rules were shaped on these same games, so it flatters them. The Record itself is never changed.</span>
+<span class="soft sm">Bets today's rules would not make are taken out and bets they would add are put in. On this device, where the owner key is saved, the Record and the Picks page show this replay. Every other visitor sees the picks as they were shown, and "As shown" below is that real record. The rules were shaped on these same games, so the replay flatters them.</span>
 ${RP.msg ? `<span class="tag bad" style="align-self:flex-start;white-space:normal">${esc(RP.msg)}</span>` : ""}
 ${d ? `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Level</th><th>As shown</th><th>Stakes</th><th>Replay</th><th>Stakes</th></tr></thead><tbody>${(d.levels || []).map(l => `<tr><td>${esc(l.level)}</td><td>${cell(l.shown)}</td><td>${st(l.shown)}</td><td>${cell(l.replay)}</td><td>${st(l.replay)}</td></tr>`).join("")}<tr><td><b>All</b></td><td><b>${cell(d.shown)}</b></td><td><b>${st(d.shown)}</b></td><td><b>${cell(d.replay)}</b></td><td><b>${st(d.replay)}</b></td></tr></tbody></table></div>
 <span class="soft sm">Picks of the day are counted apart: ${d.apart ? d.apart[0] + " of " + d.apart[1] : "none"}.</span>
 <details class="gl"><summary>Taken out: ${(d.dropped || []).length}</summary><ul class="soft sm">${list(d.dropped, x => `${x[0]} · ${x[1]} · ${x[2]} · <b>${x[3]}</b> · ${x[4]}`)}</ul></details>
+<details class="gl" open><summary>The engine's history: ${(RP.versions || []).length}</summary><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>When</th><th>All</th><th>Low risk</th><th>Balanced</th><th>As shown then</th></tr></thead><tbody>${(RP.versions || []).map(v => { const m = v.summary || {}, L = n => ((m.levels || []).find(x => x.level === n) || {}).replay; return `<tr><td>${esc(new Date(v.at).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}))}</td><td>${cell(m.replay)}</td><td>${cell(L("Low risk"))}</td><td>${cell(L("Balanced"))}</td><td>${cell(m.shown)}</td></tr><tr><td colspan="5" class="soft sm" style="white-space:normal">${esc(v.note || "")}</td></tr>`; }).join("")}</tbody></table></div></details>
 <details class="gl"><summary>Put in: ${(d.added || []).length}</summary><ul class="soft sm">${list(d.added, x => `${x[0]} · ${x[1]} · ${x[2]} · <b>${x[3]}</b> · price ${x[4]}`)}</ul></details>` : ""}</div>`;
 }
 function viewOwner(){
@@ -1789,7 +1790,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 82</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 84</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1900,7 +1901,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 82, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 84, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
