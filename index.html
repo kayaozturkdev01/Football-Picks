@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 85)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 86)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -743,7 +743,7 @@ const favRes = (p, by) => { const w = favOf(p, by), m = /^(\d+)-(\d+)/.exec(p.sc
 const favLevel = (w, by) => { const pr = Math.round(w[1]); return by === 2 ? (pr >= 70 ? "low" : "bal") : ((+w[2] || pr) >= 70 ? "low" : "bal"); };
 const favRow = (p, by) => { const w = favOf(p, by); if (!w) return ""; const r = favRes(p, by), pr = Math.round(w[1]); return `<span class="favline"><span class="tag plain">${by === 2 ? "Favourite by two" : by === 3 ? "Has to win" : "Favourite to win"}</span><b>${favTeam(p, w)} to win${by === 2 ? " by two or more" : ""}</b><span class="soft sm">price ${pr}</span>${by === 1 ? "" : chip(favLevel(w, by))}${r ? `<span class="${r === "Won" ? "won" : "lost"} sm">${r}</span>` : ""}</span>`; };
 const favItems = () => DATA.picks.filter(p => !p.pulled && p.day <= TODAY).flatMap(p => [1, 3, 2].map(by => { const w = favOf(p, by), r = favRes(p, by); if (!w || !r) return null; const pr = Math.round(w[1]);
-  return {id: p.id + "-fav" + by, day: p.day, league: p.league, match: p.match, ko: p.ko, pick: favTeam(p, w) + " to win" + (by === 2 ? " by two or more" : ""), result: r, score: p.score || p.fscore, price: pr, chance: by !== 2 && +w[2] ? +w[2] : pr, level: favLevel(w, by), fav: by, pid: p.id}; }).filter(Boolean));
+  return {id: p.id + "-fav" + by, day: p.day, league: p.league, match: p.match, ko: p.ko, pick: favTeam(p, w) + " to win" + (by === 2 ? " by two or more" : ""), result: r, score: p.score || p.fscore, price: pr, chance: by !== 2 && +w[2] ? +w[2] : pr, level: favLevel(w, by), fav: by, pid: p.id, replayed: !!(p.rp && (by === 2 ? p.rp.win2 : by === 1 ? p.rp.win : false))}; }).filter(Boolean));
 const favLine = p => (p.pulled ? "" : favRow(p, 1) + favRow(p, 3) + favRow(p, 2));
 function reasonNote(p){
   // A pick outside the first divisions: it is there because it cleared a higher bar.
@@ -1771,6 +1771,18 @@ async function loadReplay(){
   } catch (e) { RP.msg = say(e); }
   RP.busy = false; render();
 }
+// THIS ENGINE'S OWN RECORD, for the owner only: real bets shown before kick-off from the day this engine went live, counted from zero.
+// Nothing replayed is in it. It is the number to hold the replay against.
+const ENGINE_FROM = "2026-12-19";
+function livePanel(){
+  const picks = DATA.picks.filter(p => p.day >= ENGINE_FROM && p.day <= TODAY && p.result && counted(p)), main = picks.filter(p => p.kind !== "daily"), day = picks.filter(p => p.kind === "daily");
+  const favs = favItems().filter(x => x.day >= ENGINE_FROM && !x.replayed), all = main.concat(favs), open = DATA.picks.filter(p => p.day >= ENGINE_FROM && !p.result && counted(p) && !p.early).length;
+  const won = l => l.filter(x => x.result === "Won").length, say = l => l.length ? `${won(l)} of ${l.length} (${Math.round(100 * won(l) / l.length)}%)` : "none yet", st = l => l.length ? ((v => (v >= 0 ? "+" : "") + v.toFixed(1))(l.reduce((a, x) => a + (x.result === "Won" ? (100 - x.price) / x.price : -1), 0))) : "";
+  const row = (name, l) => `<tr><td>${name}</td><td>${say(l)}</td><td>${st(l)}</td></tr>`;
+  return `<div class="panel" id="livepanel"><h2 class="h2">This engine's own record, since ${toDate(ENGINE_FROM).toLocaleDateString("en-GB", {day: "numeric", month: "long"})}</h2>
+<span class="soft sm">Real bets only: shown before kick-off by the engine as it is now, counted from zero. Nothing replayed is in here. ${open ? open + " still to play." : ""}</span>
+<div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th><th>Won</th><th>Stakes</th></tr></thead><tbody>${row("<b>All recommended</b>", all)}${row("Low risk", all.filter(x => x.level === "low"))}${row("Balanced", all.filter(x => x.level === "bal"))}${row("Main picks", main)}${row("Favourites to win", favs.filter(x => x.fav === 1))}${row("Favourites by two or more", favs.filter(x => x.fav === 2))}${row("Sides that had to win", favs.filter(x => x.fav === 3))}${row("Picks of the day, counted apart", day)}</tbody></table></div></div>`;
+}
 function replayPanel(){
   const d = RP.data, cell = a => a && a[1] ? `${a[0]} of ${a[1]} (${Math.round(100 * a[0] / a[1])}%)` : "none", st = a => a && a[1] ? (a[2] >= 0 ? "+" : "") + (+a[2]).toFixed(1) : "";
   const list = (rows, f) => (rows || []).map(x => `<li>${f(x.map(v => esc(String(v == null ? "" : v))))}</li>`).join("");
@@ -1792,7 +1804,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 85</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 86</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1807,6 +1819,7 @@ ${ow.gmsg ? `<span class="tag bad" style="align-self:flex-start;white-space:norm
 <datalist id="lgs">${names.map(n => `<option value="${n}">`).join("")}</datalist>
 <div class="row wrap" style="gap:10px"><button class="btn main" data-ow="runmanual" ${ow.busy ? "disabled" : ""}>Run the research for ${dayLabel(ow.date).toLowerCase() === "today" ? "today" : dayLabel(ow.date)}</button>${ow.fmsg ? `<span class="tag bad">${ow.fmsg}</span>` : ""}</div></div>
 ${learnPanels()}
+${livePanel()}
 ${replayPanel()}
 ${obPanel()}
 ${pxPanel()}
@@ -1903,7 +1916,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 85, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 86, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
