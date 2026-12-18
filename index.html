@@ -97,6 +97,7 @@ a{color:inherit}
 html.framed .bar{padding-top:52px}
 /* There the bottom tabs show at every width as well, so the sections can always be reached away from the top edge. */
 html.framed .foot{display:flex}
+.myrec{gap:0}.myrec summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}.myrec summary::-webkit-details-marker{display:none}.myrec summary:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
 .filt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.filtp{gap:14px}.frow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}.filtp .seg{margin:0;padding:0}
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lv{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
@@ -1041,21 +1042,36 @@ ${b.worth != null ? `<div class="row between wrap" style="gap:8px;padding-top:4p
   return `<div class="panel"><div class="row between"><span class="row" style="gap:10px;align-items:baseline"><b class="h2">${b.legs.length > 1 ? "Combo of " + b.legs.length : "Single"}</b><span class="num betmult" title="What the bet pays for each 1 staked">${mult(b.price)}</span></span>${tag}</div><div class="col" style="gap:0">${legs}</div>${!b.done && !b.playing ? adviceBox(b.legs, b.stake, false, true) : ""}${value}
 ${betForm === b.k ? betBox(b.ids, "") + `<button class="more" data-betdel="${b.k}" style="min-height:0">Remove this bet</button>` : `<button class="more" data-betform="${b.k}" style="min-height:0">Change or remove</button>`}</div>`;
 }
+// YOUR RECORD: the visitor's own results from the bets saved on this device. One line to read at a glance; the split opens on a tap.
+// "At one stake each" uses the price paid, so it can be compared with our own record whatever was staked.
+function myRecord(fin){
+  if (!fin.length) return "";
+  const won = fin.filter(b => b.won).length, n = fin.length, net = fin.reduce((t, b) => t + (b.won ? 100 / b.price - 1 : -1), 0);
+  const part = (name, l) => l.length ? `<span class="row between" style="gap:12px"><span class="soft">${name}</span><span class="num">${l.filter(b => b.won).length} of ${l.length} won</span></span>` : "";
+  const lv = k => fin.filter(b => levelOf(b.pre * 100) === k), last = fin.slice(0, 10);
+  return `<details class="panel myrec"><summary><span class="col" style="gap:2px"><span class="soft sm">Your record</span><b class="h2 num">${won} of ${n} won <span class="soft sm" style="font-weight:500">${Math.round(won / n * 100)}%</span></b></span><span class="col" style="gap:2px;text-align:right"><span class="soft sm">At one stake each</span><b class="num ${net > 0 ? "won" : net < 0 ? "lost" : ""}">${net >= 0 ? "+" : "−"}${Math.abs(net).toFixed(2)}</b></span></summary>
+<span class="col" style="gap:6px;padding-top:12px">${part("Singles", fin.filter(b => b.legs.length === 1))}${part("Combos", fin.filter(b => b.legs.length > 1))}${LEVELS.map(([k, name]) => part(name, lv(k))).join("")}${n > 10 ? part("Last 10 bets", last) : ""}</span></details>`;
+}
 function viewBets(){
-  const all = Object.keys(load("fp_bets", {})).map(betState).filter(Boolean), first = b => Math.min(...b.legs.map(koAt));
+  let bad = 0, badWhy = "";
+  const all = Object.keys(load("fp_bets", {})).map(k => { try { return betState(k); } catch (e) { bad++; badWhy = String((e && e.message) || e); return null; } }).filter(Boolean), first = b => Math.min(...b.legs.map(koAt));
+  const safeCard = b => { try { return betCard(b); } catch (e) { bad++; badWhy = String((e && e.message) || e); return ""; } };
   const open = all.filter(b => !b.done).sort((a, b) => first(a) - first(b)), fin = all.filter(b => b.done).sort((a, b) => first(b) - first(a));
   const st = fin.filter(b => b.stake), staked = st.reduce((t, b) => t + b.stake, 0), returned = st.reduce((t, b) => t + (b.won ? b.pays : 0), 0), net = returned - staked;
   const counts = {}; open.forEach(b => b.legs.forEach(p => { counts[p.id] = (counts[p.id] || 0) + 1; }));
   const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0], heavy = top && open.length >= 3 && counts[top] > open.length / 2;
+  const openHtml = open.map(safeCard).join(""), finHtml = fin.map(safeCard).join("");
   const head = `<div class="col" style="gap:4px"><h1 class="h1">My bets</h1><span class="soft">Saved on this device only. Nobody else sees them.</span></div>`;
   if (!all.length) return head + bankPanel() + `<div class="panel" style="align-items:flex-start"><h2 class="h2">No bets yet</h2><p class="soft">Open a pick or a combo and tap "I placed this bet". It is tracked here.</p><a class="btn" href="#picks">See the picks</a></div>`;
   return `${head}
+${myRecord(fin)}
 ${bankPanel()}
 ${st.length ? `<div class="big3">${[["Staked", money(staked), ""], ["Returned", money(returned), ""], [net > 0 ? "Up" : net < 0 ? "Down" : "Even", money(Math.abs(net)), net > 0 ? "won" : net < 0 ? "lost" : ""]].map(([a, v, c]) => `<div class="panel" style="gap:4px"><span class="soft sm">${a}</span><span class="h2 num ${c}">${v}</span></div>`).join("")}</div>` : ""}
 ${heavy ? `<div class="panel" style="border-color:var(--price);gap:4px"><b style="font-weight:650">${legOf(top).pick} is in ${counts[top]} of your ${open.length} open bets</b><span class="soft sm">If it loses, all ${counts[top]} of them lose.</span></div>` : ""}
 ${ownerKey() && open.some(b => b.playing) ? `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">AI view on bets in play: ${aiOn() ? "on" : "off"}</b><span class="xs soft">Owner only. While this page is open, the AI looks at each live bet when the score changes, with a web search. Each look costs a few cents of AI credit.</span></span><button class="btn" data-aitoggle="1" style="flex:none">${aiOn() ? "Turn off" : "Turn on"}</button></div>` : ""}
-${open.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Open (${open.length})</h2>${open.some(b => b.stake) ? `<span class="soft sm">${money(open.reduce((t, b) => t + (b.stake || 0), 0))} staked on them</span>` : ""}</div><div class="grid">${open.map(betCard).join("")}</div></div>` : ""}
-${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${fin.map(betCard).join("")}</div></div>` : ""}
+${open.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Open (${open.length})</h2>${open.some(b => b.stake) ? `<span class="soft sm">${money(open.reduce((t, b) => t + (b.stake || 0), 0))} staked on them</span>` : ""}</div><div class="grid">${openHtml}</div></div>` : ""}
+${bad ? `<span class="tag bad" style="align-self:flex-start;white-space:normal">${bad} saved bet${bad > 1 ? "s" : ""} could not be shown (${esc(badWhy.slice(0, 120))}).</span>` : ""}
+${fin.length ? `<div class="col" style="gap:10px"><h2 class="h2">Finished (${fin.length})</h2><div class="grid">${finHtml}</div></div>` : ""}
 <span class="xs soft" style="max-width:760px">"Worth now" is what the bet pays, times our chance that it wins. For a game in play that chance comes from the score, the minute and any red cards, refreshed about once a minute. It is our estimate, not an offer from any betting app. Calm, Watch and Warning come from shots and corners in the last ten minutes and from the pressure index, a minute-by-minute measure of which side is on top. In 308 finished games a side with very high pressure scored in the next ten minutes about 1 time in 4, a quiet side about 1 time in 8. The signs are shown for information and do not change the numbers. Cashing out for less than a bet is worth costs a little every time: it buys certainty, not profit. <a href="#safe">Bet safely</a>.</span>`;
 }
 /* ----- Our view of a bet you build: a risk level, take it or not with the reasons, and a stake. Fixed rules, the same for everyone, no AI call. ----- */
@@ -1563,7 +1579,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 70</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 71</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1648,6 +1664,7 @@ function render(){
   // Anything half-typed in a bet form survives a redraw.
   const typed = [...v.querySelectorAll("[data-stake],[data-paid]")].map(i => { const f = i.dataset.stake != null ? "stake" : "paid"; return [f, i.dataset[f], i.value, document.activeElement === i]; });
   let tab = "picks";
+  try {
   const needsLive = ["picks", "combos", "bets"].includes(h) || /^(pick-|record|history)/.test(h);
   if (offline && !live && needsLive) v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Picks could not be loaded</h2><p class="soft">This copy cannot reach the live picks. If you opened it inside Claude, open the real site in your browser instead.</p><button class="btn" data-retry="1">Try again</button></div>`;
   else if (h === "welcome") v.innerHTML = viewLeagues(true);
@@ -1663,6 +1680,12 @@ function render(){
   else if (h === "bets") { v.innerHTML = viewBets(); tab = "bets"; }
   else if (h.indexOf("pick-") === 0) v.innerHTML = viewPick(h.slice(5));
   else v.innerHTML = viewPicks();
+  } catch (e) {
+    // The page says what went wrong, so it can be reported and fixed.
+    tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 71, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    try { console.error(e); } catch (x) {}
+  }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const tb = document.getElementById("themebtn"); tb.innerHTML = isDark() ? ICON_SUN : ICON_MOON; tb.setAttribute("aria-label", isDark() ? "Switch to light" : "Switch to dark"); tb.title = isDark() ? "Light" : "Dark";
   liveWatch();
