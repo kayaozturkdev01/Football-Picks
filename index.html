@@ -106,6 +106,8 @@ a{color:inherit}
 .lv:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .rnote{grid-column:1/-1;font-size:14px;line-height:1.45;padding:10px 12px;border-radius:10px;background:var(--long-bg);color:var(--ink)}
 .rnote b{font-weight:650;color:var(--long)}
+.favline{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px}
+.favline b{font-weight:650}
 .opening{gap:10px;border-left:4px solid var(--long)}
 .onums{display:flex;gap:28px;flex-wrap:wrap}.onums .big{font-size:26px;font-weight:700;line-height:1.1}
 .sortby{display:flex;align-items:center;gap:10px}.sortby select{height:40px;max-width:100%;padding:0 34px 0 12px;border-radius:10px;border:1px solid var(--edge);background:var(--sheet);font:inherit;font-size:14px;font-weight:600;color:inherit}
@@ -401,7 +403,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 76)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 77)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -452,6 +454,7 @@ async function loadRemote(quiet){
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
       const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","cagey","daily","hard"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      if (Array.isArray(ex.win) && ex.win.length >= 2 && (ex.win[0] === "H" || ex.win[0] === "A")) o.win = ex.win; // the favourite to win, a recommended bet of its own: [side, price, our chance]
       if (+ex.out > 0) o.outside = +ex.out; // the gap an exception pick had to clear (p.out is the team news)
       if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff}; o.rawPick = raw.pick || "";
@@ -716,7 +719,11 @@ const tierOf = p => { const l = (p.raw && p.raw.league) || p.league || ""; retur
 const reasonTeam = p => teams(p)[p.reason[0] === "H" ? 0 : 1];
 const dot = t => t ? " " + String(t).trim().replace(/([^.!?])$/, "$1.") : "";
 // On the face of a card a pick's kind is one small tag. What it means is inside "Why this bet".
-const kindTag = p => p.result || p.nobet ? "" : (p.kind === "reason" ? `<span class="tag plain">Has a reason</span>` : p.kind === "daily" ? `<span class="tag plain">Pick of the day</span>` : "") + (p.outside ? `<span class="tag plain">Exception</span>` : "") + (p.early ? `<span class="tag plain">Early look</span>` : "");
+const kindTag = p => p.result || p.nobet ? "" : (p.kind === "reason" ? `<span class="tag plain">Has a reason</span>` : p.kind === "daily" ? `<span class="tag plain">Pick of the day</span>` : "")  + (p.early ? `<span class="tag plain">Early look</span>` : "");
+// THE FAVOURITE TO WIN: a recommended bet of its own beside the main pick, on games where the bookmakers make one side 75 in 100 or more.
+const favTeam = p => { const t = String(p.match || "").split(" v "); return (p.win[0] === "H" ? t[0] : t[1]) || "The favourite"; };
+const favRes = p => { const m = /^(\d+)-(\d+)/.exec(p.score || ""); return p.win && m ? (altWins(p.win[0], +m[1], +m[2]) ? "Won" : "Lost") : ""; };
+const favLine = p => { if (!p.win || p.pulled) return ""; const r = favRes(p); return `<span class="favline"><span class="tag plain">Favourite to win</span><b>${favTeam(p)} to win</b><span class="soft sm">price ${Math.round(p.win[1])}</span>${r ? `<span class="${r === "Won" ? "won" : "lost"} sm">${r}</span>` : ""}</span>`; };
 function reasonNote(p){
   // A pick outside the first divisions: it is there because it cleared a higher bar.
   if (p.outside && !p.result && p.kind !== "reason" && p.kind !== "daily") return `<span class="rnote"><b>An exception.</b> We pick league games in a country's first division as a rule. A cup game or a second-division game goes up only when our chance beats the price by ${Math.round(p.outside) || 3} points or more, and this one does.</span>`;
@@ -755,7 +762,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${kt(p)}</span>
 <span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " : "Leaned ") + p.pick : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${kt(p)}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${fold}</div>`;
+<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -1423,6 +1430,7 @@ ${recTabs(combos, "record")}
 <div class="seg" role="tablist"><button class="day" role="tab" data-span="all" aria-pressed="${!today}">Since launch</button>${wk.map(d => `<button class="day" role="tab" data-span="${d}" aria-pressed="${one === d}">${d === TODAY ? "Today" : toDate(d).toLocaleDateString("en-GB", {weekday:"short"})}</button>`).join("")}</div>
 ${combos ? recBlock("Combos", C, TODAY < COMBO_FROM ? "Counting starts on " + longDay(COMBO_FROM) + "." : today ? (isT ? "No combo has finished today yet" : "No combo finished on " + dayName) : "", false, true) : recBlock("Singles", S, today ? (!isT ? "No single finished on " + dayName : leftS ? "No single has finished today yet. " + leftS + " still to play." : "No singles today") : "", true, true)}
 ${!combos ? (() => { const w = DATA.picks.filter(p => ready(p) && p.pulled && (!one || p.day === one) && p.day <= TODAY), done = w.filter(p => p.result), won = done.filter(p => p.result === "Won").length; return w.length ? `<div class="panel" style="gap:4px"><b style="font-weight:650">Withdrawn before kick-off: ${w.length}</b><span class="soft sm">Picks on a side to win that we took back when the confirmed line-up left out four or more of its usual eleven. They are not counted above.${done.length ? " Of the " + done.length + " that have finished, " + won + " would have won and " + (done.length - won) + " would have lost." : ""}</span></div>` : ""; })() : ""}
+${!combos ? (() => { const w = DATA.picks.filter(p => p.win && !p.pulled && (!one || p.day === one) && favRes(p)), won = w.filter(p => favRes(p) === "Won").length, avg = w.length ? Math.round(w.reduce((t, p) => t + +p.win[1], 0) / w.length) : 0; return w.length ? `<div class="panel" style="gap:4px"><b style="font-weight:650">Favourites to win: ${won} of ${w.length} won</b><span class="soft sm">A bet of its own on games where the bookmakers make one side 75 in 100 or more. Average price ${avg}, so ${avg} in 100 have to win to break even. Counted apart from the singles above.</span></div>` : ""; })() : ""}
 ${!combos && !today ? recLeagues(S) + recReason() : ""}
 <p class="xs soft" style="max-width:820px">How to read it. The green run is the share that won. The amber post is the average bookmaker price of those bets, which is the share that has to win to break even. Green past the post means the bets beat their prices. A figure in grey rests on fewer than 10 results, too few to judge.${combos ? " Combos are counted from " + longDay(COMBO_FROM) + " and are rebuilt from each day's full list of picks." : ""}</p>
 ${listDay ? `<h2 class="h2" style="padding-top:6px">${listDay === TODAY ? "Today" : listDay === yd ? "Yesterday" : dayName}, one by one</h2>` + (combos ? comboResults(listDay) : dayResults(listDay, "all", true)) : ""}
@@ -1440,7 +1448,7 @@ ${sec("The pages", "", `<div class="panel" style="gap:0">
 ${line("Picks", "Today's games and the week ahead. Each card is one game and our pick for it. Tap + Add to keep a pick. The Singles and Combos switch at the top shows single bets, or combos made from the same picks.", "#picks")}
 ${line("Full analysis", "Opens from any pick. It shows why we picked the bet, team news, other bets on the same game, the likely scores, and what to check before you bet.")}
 ${line("My bets", "The bets you saved. They stay on this device only. While a game is being played it shows the score, the minute and what the bet is worth now, from the live price where there is one. It marks a high point when a goal lifts the bet to its best so far, says what ten more minutes without a goal would cost, and lists what the bet was worth at each goal. Type in a cash-out offer and it says whether to take it.", "#bets")}
-${line("Record", "Every pick we showed, won or lost, by day and by risk level. Nothing is left out, and a pick is never taken back once it is shown. Cash-outs is a record of its own: our ready-made combos, held to the end against cashed out at our call.", "#record")}
+${line("Record", "Every pick we showed, won or lost, by day and by risk level. Nothing is left out: a pick that was shown stays in the record. Cash-outs is a record of its own: our ready-made combos, held to the end against cashed out at our call.", "#record")}
 ${ownerKey() ? line("Ask AI", "Ask a question about any pick and get a plain answer. For the owner only, for now.", "#ask") : ""}
 ${line("Leagues", "Choose the competitions you want to see.", "#leagues")}
 ${line("Bet safely", "The rules that matter more than any pick.", "#safe")}</div>`)}
@@ -1455,7 +1463,7 @@ ${line("The number after the verdict", "Fair price +2 means our chance is 2 poin
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
 ${line("Long shots with a reason", "A Risky or Long shot pick is a side to win at under 55%. It only goes up when that side clearly needs the result more than its opponent, which is safe, through or resting players, and the price is fair or better. It has its own line on the Record. Stake a quarter of your usual.")}
 ${line("Risky pick and Long shot of the day", "On most days no side has such a reason. So from the games we have no bet on, we also put up the best sides at under 55% by our numbers, at a fair price or better: as many as two Risky and one Long shot a day. They carry no star, most of them lose, and they count in the Record. A quarter of your usual stake.")}
-${line("First divisions first", "We pick league games in a country's first division as a rule. A second-division game, a domestic cup tie or a European cup game goes up only as an exception, when our chance beats the price by 3 points or more. It is marked Exception. A competition is treated like a first division once its own record has ten or more results and is in profit.", "#record")}
+${line("Favourite to win", "Where the bookmakers make one side 75 in 100 or more, that side to win is a recommended bet of its own, shown under the main pick. It has its own line in the Record.")}
 ${line("Cagey games", "A game likely to be closed and settled late by one goal. We do not pick a side to win or a high goals line in one. Now and then we take under 2.5 or under 3.5 goals where the numbers beat the price.")}
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
@@ -1735,7 +1743,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 76</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 77</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1844,7 +1852,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 76, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 77, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
