@@ -401,7 +401,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 75)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 76)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -452,6 +452,7 @@ async function loadRemote(quiet){
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
       const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","cagey","daily","hard"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      if (+ex.out > 0) o.outside = +ex.out; // the gap an exception pick had to clear (p.out is the team news)
       if (ex.pick) o.lean = esc(ex.pick);
       o.raw = {match: raw.match, league: raw.league, ko: raw.kickoff}; o.rawPick = raw.pick || "";
       return tidy(o);
@@ -715,8 +716,10 @@ const tierOf = p => { const l = (p.raw && p.raw.league) || p.league || ""; retur
 const reasonTeam = p => teams(p)[p.reason[0] === "H" ? 0 : 1];
 const dot = t => t ? " " + String(t).trim().replace(/([^.!?])$/, "$1.") : "";
 // On the face of a card a pick's kind is one small tag. What it means is inside "Why this bet".
-const kindTag = p => p.result || p.nobet ? "" : (p.kind === "reason" ? `<span class="tag plain">Has a reason</span>` : p.kind === "daily" ? `<span class="tag plain">Pick of the day</span>` : "") + (p.early ? `<span class="tag plain">Early look</span>` : "");
+const kindTag = p => p.result || p.nobet ? "" : (p.kind === "reason" ? `<span class="tag plain">Has a reason</span>` : p.kind === "daily" ? `<span class="tag plain">Pick of the day</span>` : "") + (p.outside ? `<span class="tag plain">Exception</span>` : "") + (p.early ? `<span class="tag plain">Early look</span>` : "");
 function reasonNote(p){
+  // A pick outside the first divisions: it is there because it cleared a higher bar.
+  if (p.outside && !p.result && p.kind !== "reason" && p.kind !== "daily") return `<span class="rnote"><b>An exception.</b> We pick league games in a country's first division as a rule. A cup game or a second-division game goes up only when our chance beats the price by ${Math.round(p.outside) || 3} points or more, and this one does.</span>`;
   // The day's best Risky pick or Long shot, made from a game we had no bet on. It says plainly that there is no special reason behind it.
   if (p.kind === "daily" && !p.result) return `<span class="rnote"><b>${p.level === "long" ? "Long shot" : "Risky pick"} of the day.</b> No special reason behind it: by our numbers it wins at least as often as its price says. Most picks like this lose. Stake a quarter of your usual.</span>`;
   if (!p.reason || p.result) return "";
@@ -1452,6 +1455,7 @@ ${line("The number after the verdict", "Fair price +2 means our chance is 2 poin
 ${line("No bet", "The engine looked at the game and passed on it, and says why.")}
 ${line("Long shots with a reason", "A Risky or Long shot pick is a side to win at under 55%. It only goes up when that side clearly needs the result more than its opponent, which is safe, through or resting players, and the price is fair or better. It has its own line on the Record. Stake a quarter of your usual.")}
 ${line("Risky pick and Long shot of the day", "On most days no side has such a reason. So from the games we have no bet on, we also put up the best sides at under 55% by our numbers, at a fair price or better: as many as two Risky and one Long shot a day. They carry no star, most of them lose, and they count in the Record. A quarter of your usual stake.")}
+${line("First divisions first", "We pick league games in a country's first division as a rule. A second-division game, a domestic cup tie or a European cup game goes up only as an exception, when our chance beats the price by 3 points or more. It is marked Exception. A competition is treated like a first division once its own record has ten or more results and is in profit.", "#record")}
 ${line("Cagey games", "A game likely to be closed and settled late by one goal. We do not pick a side to win or a high goals line in one. Now and then we take under 2.5 or under 3.5 goals where the numbers beat the price.")}
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
@@ -1731,7 +1735,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 75</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 76</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1840,7 +1844,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 75, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 76, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
