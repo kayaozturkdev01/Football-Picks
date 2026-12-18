@@ -95,6 +95,8 @@ a{color:inherit}
 .setl{text-decoration:none;color:inherit}
 /* Shown inside another page (the viewer beside a chat), the top strip can sit under that page's own bar. Leave room for it. */
 html.framed .bar{padding-top:52px}
+/* There the bottom tabs show at every width as well, so the sections can always be reached away from the top edge. */
+html.framed .foot{display:flex}
 .filt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.filtp{gap:14px}.frow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}.filtp .seg{margin:0;padding:0}
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lv{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
@@ -286,7 +288,7 @@ details.advice[open] summary{margin-bottom:2px}
 <a class="brand" href="#picks">FOOTBALL <i>PICKS</i></a>
 <nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 <button class="ctl icon" data-theme-toggle="1" id="themebtn" aria-label="Switch between light and dark"></button>
-<a class="ctl lg" href="#settings" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7"/></svg><span class="lbl">Settings</span></a>
+<a class="ctl icon" href="#settings" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.900l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.900-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.900.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.900 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.900l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.900.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.900-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.900V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></a>
 <a class="ctl" href="#owner" id="ownerbtn" hidden>Owner</a>
 </header>
 <main class="view" id="view"><noscript>This site needs JavaScript to show today's picks.</noscript></main>
@@ -1561,7 +1563,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 68</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 69</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
