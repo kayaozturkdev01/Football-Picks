@@ -1390,7 +1390,7 @@ function viewSettings(){
 <h1 class="h1">Settings</h1>
 ${wherePick()}
 ${oddsPick()}
-<div class="panel" style="gap:0">${go("Your leagues", on + " of " + all + " on", "#leagues")}${go("How it works", "", "#guide")}${go("Bet safely", "", "#safe")}</div>`;
+<div class="panel" style="gap:0">${go("Your leagues", on + " of " + all + " on", "#leagues")}${go("How it works", "", "#guide")}${go("Bet safely", "", "#safe")}${go("Owner", ownerKey() ? "Signed in on this device" : "Sign in with the owner key to use Ask AI and the owner tools", "#owner")}</div>`;
 }
 function viewLeagues(isFirst){
   const done = `<a class="btn main" href="#picks" data-done="1" style="align-self:flex-start;padding:0 28px">${isFirst ? "Show me today's picks" : "Done"}</a>`;
@@ -1407,7 +1407,7 @@ ${done}`;
 /* ----- ask the AI: owner only for now, because every question spends credit ----- */
 const chat = {list: [], text: "", busy: false, pick: "", err: ""};
 function viewAsk(){
-  if (!ownerKey()) return `<a class="back" href="#picks">Back to picks</a><div class="col" style="gap:6px"><h1 class="h1">Ask the AI</h1><span class="soft">This is for the owner for now. Save your owner key first.</span></div><a class="btn" href="#owner" style="align-self:flex-start">Open owner tools</a>`;
+  if (!ownerKey()) return `<a class="back" href="#picks">Back to picks</a><div class="col" style="gap:6px"><h1 class="h1">Ask the AI</h1><span class="soft">Ask AI is for the owner for now. Sign in with the owner key on this device, then come back here. The key is kept per browser, so each new browser or app needs it once.</span></div><a class="btn" href="#owner" style="align-self:flex-start">Sign in as owner</a>`;
   const about = chat.pick ? byId(chat.pick) : null;
   const tips = about ? ["What is the biggest risk with this bet?", "Has anything changed in the team news?", "Is there a better bet on this game?"] : ["Which of today's picks is the strongest?", "Which pick has the best price?", "What should I check before kickoff?"];
   return `<div class="col" style="gap:4px"><h1 class="h1">Ask the AI</h1><span class="soft">Ask about any pick or game. It reads the picks on the site and can look up fresh news. Each question costs a few cents.</span></div>
@@ -1563,7 +1563,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 69</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 70</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
