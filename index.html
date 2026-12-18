@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 84)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 85)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -802,9 +802,11 @@ function noBets(d){
 <div class="panel" style="gap:0">${list.map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:3px;min-width:0;flex:1"><span class="row between" style="gap:12px;align-items:baseline"><b style="font-weight:650">${p.match}</b><span class="num soft sm">${kt(p)}</span></span><span class="sm">${p.early ? "Preview: " + whyNot(p) : cap(whyNot(p))}</span><span class="soft xs">Leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span></a>`).join("")}</div></div>`;
 }
 let picksTab = "all";
+// The finished bets of a day as the Picks page lists them: the picks that count, and the favourite bets of that day beside them.
+const dayDone = (mine, day) => mine.filter(p => p.result && !p.pulled && !(p.rp && p.rp.out)).concat(favItems().filter(x => x.day === day));
 // One finished (or past) pick as a line: the bet, the game with its score, the level, and Won or Lost.
 const doneLine = p => { const L = !p.result && p.fixture ? LIVE[p.fixture] : null, game = p.score ? p.match.replace(" v ", " " + p.score + " ") : L && L.h != null ? p.match.replace(" v ", " " + L.h + "-" + L.a + " ") + (L.ft ? " after 90 minutes" : "") : p.match;
-  return `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${game}, price ${cents(p.price)}</span>${p.result && p.pm && p.pm.why ? `<span class="xs soft" style="white-space:normal">${esc(p.pm.why)}</span>` : ""}</span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.pulled ? "soft sm" : p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right;white-space:nowrap">${p.pulled ? "Withdrawn" : p.result || "Result due"}</span></span></a>`; };
+  return `<a class="line" href="#pick-${p.pid || p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${game}, price ${cents(p.price)}</span>${p.result && p.pm && p.pm.why ? `<span class="xs soft" style="white-space:normal">${esc(p.pm.why)}</span>` : ""}</span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.pulled ? "soft sm" : p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right;white-space:nowrap">${p.pulled ? "Withdrawn" : p.result || "Result due"}</span></span></a>`; };
 // Singles and Combos are two views of the one Picks tab. Each keeps its own address, so the back button and links still work.
 const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#picks" aria-current="${k === "singles"}">Singles</a><a href="#combos" aria-current="${k === "combos"}">Combos</a></nav>`;
 function viewPicks(){
@@ -814,11 +816,11 @@ function viewPicks(){
   const long = toDate(day).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
   let body;
   own = own.filter(id => { const p = legOf(id); return p && p.day === day && !p.result && !betOf(id); });
-  const past = day < TODAY, wonN = mine.filter(p => p.result === "Won" && !p.pulled).length, doneN = mine.filter(p => p.result && !p.pulled).length;
+  const past = day < TODAY, wonN = dayDone(mine, day).filter(p => p.result === "Won").length, doneN = dayDone(mine, day).length;
   // One list for the day: every pick we show, plus the big clubs' games the engine passed on. Big games first, then the starred picks.
   const leans = past ? [] : passedOn(day).map(earlyLean).filter(p => p && !overdue(p));
   const bigPassed = (past ? [] : passedOn(day).filter(p => isBig(p) && !earlyLean(p)).map(passedCard).filter(p => p && !overdue(p))).concat(leans);
-  const over = past ? [] : mine.filter(p => p.result && !p.pulled), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && !p.pulled && overdue(p));
+  const over = past ? [] : dayDone(mine, day), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && !p.pulled && overdue(p));
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
   const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), placed = all.filter(whereOk), recN = placed.filter(starred).length, offN = all.length - placed.length, base = picksTab === "rec" ? placed.filter(starred) : placed, lvN = k => base.filter(p => !p.nobet && p.level === k).length, showing = lvAll() ? base : base.filter(p => !p.nobet && picksLv.has(p.level));
   // What the day's list is made of, in the words the cards use. The five parts add up to the list.
@@ -834,8 +836,8 @@ function viewPicks(){
   const fParts = [liveTab ? "Live now" : picksTab === "rec" ? "Recommended" : "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), picksSort === "ours" ? "" : (SORTS.find(x => x[0] === picksSort) || [])[1] || ""].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || tierOf(a) - tierOf(b) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
   if (liveTab) body = inPlay.length || ops.length ? ops.map(openingCard).join("") + inPlay.slice().sort((a, b) => koAt(a) - koAt(b)).map(fixture).join("") : `<div class="panel" style="align-items:flex-start"><h2 class="h2">No game is in play</h2><p class="soft">From kick-off, each of today's picks shows here with the live score.</p></div>`;
-  else if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets an preview first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
-  else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.slice().sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
+  else if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets a preview first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
+  else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.filter(p => !(p.rp && p.rp.out)).concat(favItems().filter(x => x.day === day)).sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
   else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${!over.length && dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p></div>`;
   else if (!all.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing in your leagues</h2><a class="btn" href="#leagues">Change leagues</a></div>`;
   else if (!showing.length && !lvAll() && base.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">No picks at ${picksLv.size > 1 ? "these levels" : "this level"}</h2><p class="soft">Each day we put up as many as two Risky picks and one Long shot, when a side passes our checks at a fair price. Some days none does.</p><button class="btn" data-lv="all">Show all levels</button></div>`;
@@ -1790,7 +1792,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 84</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 85</span></span></div>
 ${healthPanel()}
 <div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1901,7 +1903,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 84, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 85, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
