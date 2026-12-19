@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 93)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 94)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -677,11 +677,37 @@ function xiNote(p, full){
   const text = S.map(t => `${t.name} start ${t.u} of their usual ${t.of}` + (t.news && t.miss ? (t.news.length ? `, ${t.news.length} more out than we expected` + (full ? "" : ` (${t.news.map(esc).join(", ")})`) : ", all as we expected") : "") + (full && t.out.length ? ` (not starting: ${t.out.map(esc).join(", ")}` + (t.news && t.news.length ? `; not expected: ${t.news.map(esc).join(", ")}` : "") + ")" : "")).join(". ") + ".";
   return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${tag}<span class="soft">${text}${p.pulled ? " We picked them to win before the line-ups were known. With four or more of the usual eleven left out, the reason for the pick no longer stands, so it is not counted in our record. It still has its own line there, so you can see how withdrawn picks go." : warn ? " We picked them to win before the line-ups were known, and they are without clearly more of the players we counted on than their opponents are. The pick stands and still counts in our record, but think again before you bet." : both ? " Both sides have left out regulars, so the gap between them is much as it was. The pick stands." : known ? " The absences were already expected when we made the pick, so they are in our chance and in the price. The pick stands." : ""}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${tag}<span class="xs soft">${text}</span></span>`;
 }
+// WHY THIS BET, for each of the other bets on a game. For everyone: our number against the price, and how often this very bet came in
+// over each side's recent games (from the real results the research was given). On the owner's device the breakdown behind the card is
+// added: it is read from the private store on the first tap and is never part of the public data.
+const openBet = new Set();
+function lastScores(p){
+  if (!p.hard) return null;
+  const rows = String(p.hard).split("\n").slice(0, 2).map(t => { const m = t.match(/, last (\d+) games \(newest first\): (.*?)\. Won /); if (!m) return null;
+    const sc = [...m[2].matchAll(/(\d+)-(\d+) (?:v|at) /g)].map(x => [+x[1], +x[2]]); return sc.length >= 3 ? sc : null; });
+  return rows[0] && rows[1] ? rows : null;
+}
+function betFacts(p, code){
+  const r = lastScores(p); if (!r) return ""; const [home, away] = teams(p), n = (rows, f) => rows.filter(f).length;
+  if (code === "D") return `${home} drew ${n(r[0], x => x[0] === x[1])} of their last ${r[0].length} games and ${away} drew ${n(r[1], x => x[0] === x[1])} of their last ${r[1].length}.`;
+  if (code === "B") return `Both teams scored in ${n(r[0], x => x[0] > 0 && x[1] > 0)} of ${home}'s last ${r[0].length} games and ${n(r[1], x => x[0] > 0 && x[1] > 0)} of ${away}'s last ${r[1].length}.`;
+  if (code[0] === "O") { const l = +code.slice(1); return `Over ${l} goals landed in ${n(r[0], x => x[0] + x[1] > l)} of ${home}'s last ${r[0].length} games and ${n(r[1], x => x[0] + x[1] > l)} of ${away}'s last ${r[1].length}.`; }
+  const by = +code.slice(1) || 1, mine = code[0] === "H" ? r[0] : r[1], theirs = code[0] === "H" ? r[1] : r[0], me = code[0] === "H" ? home : away, them = code[0] === "H" ? away : home, tail = by > 1 ? ` by ${by} or more` : "";
+  return `${me} won ${n(mine, x => x[0] - x[1] >= by)} of their last ${mine.length} games${tail}. ${them} lost ${n(theirs, x => x[1] - x[0] >= by)} of their last ${theirs.length}${tail}.`;
+}
+function betWhy(p, a){
+  const c = Math.round(a.chance), pr = a.ours ? p.price : a.price, gap = pr != null ? c - Math.round(pr) : null;
+  const nums = `We make this ${c} in 100. ` + (gap == null ? "Its price has not been checked." : gap >= 3 ? `The price is about ${Math.round(pr)}, so our chance is ${gap} above it.` : gap >= -2 ? `The price is about ${Math.round(pr)}, so it is priced about right.` : `The price is about ${Math.round(pr)}, which asks more than we think it is worth.`);
+  const d = p.fixture ? DEEP[p.fixture] : null, card = d && d.card, goals = a.code[0] === "O" || a.code === "B", dir = a.code[0] === "H" ? 1 : a.code[0] === "A" ? -1 : 0, part = card ? (goals ? card.goals : card.side) : null;
+  const tag = r => goals || !r.s ? "" : dir ? `<span class="tag ${r.s * dir > 0 ? "good" : "bad"}">${r.s * dir > 0 ? "For" : "Against"}${Math.abs(r.s) > 1 ? ", strongly" : ""}</span>` : `<span class="tag plain">Favours ${esc(r.s > 0 ? card.home : card.away)}</span>`;
+  const own = !ownerKey() || !p.fixture ? "" : part ? `<div class="col" style="gap:0"><span class="xs soft" style="padding-top:6px">${esc(part.text)}</span>${part.rows.map(r => `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">${esc(r.n)}</b><span class="xs soft">${esc(r.note)}</span></span>${tag(r)}</div>`).join("")}</div>` : `<span class="xs soft">${d && d.busy ? "Loading the breakdown" : d && d.msg && !d.text ? esc(d.msg) : d ? "No breakdown is stored for this game." : ""}</span>`;
+  return `<div class="col obwhy" style="gap:4px;padding:2px 0 12px"><span class="sm">${nums}</span>${betFacts(p, a.code) ? `<span class="sm soft">${betFacts(p, a.code)}</span>` : ""}${own}</div>`;
+}
 function otherBets(p){
   const add = canAdd(p), all = alts(p), goals = a => a.code[0] === "O" || a.code === "B";
   const row = a => { const id = "a~" + p.id + "~" + a.code, on = own.includes(id), price = a.ours ? cents(p.price) : a.price != null ? "about " + cents(a.price) : "";
-    return `<div class="ob${a.ours ? " ours" : ""}"><span class="col obname"><span class="row wrap" style="gap:8px"><b style="font-weight:650">${a.label}</b>${a.ours ? `<span class="tag ${p.nobet ? "plain" : "ourpick"}">${p.nobet ? "Where we leaned" : "Our pick"}</span>` : ""}</span><span class="xs soft">${means(a.code)}<span class="obp">${means(a.code) ? ". " : ""}Price ${price || "not checked"}</span></span></span>
-<span class="obnums${add ? " can" : ""}"><span class="num obpct">${Math.round(a.chance)}%</span><span class="sm obprice ${price ? "" : "soft"}">${price || "not checked"}</span>${chip(levelOf(a.chance))}${add ? (a.ours ? "<span></span>" : `<button class="add" data-own="${id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>`) : ""}</span></div>`; };
+    return `<div class="ob${a.ours ? " ours" : ""}"><span class="col obname"><span class="row wrap" style="gap:8px"><b style="font-weight:650">${a.label}</b>${a.ours ? `<span class="tag ${p.nobet ? "plain" : "ourpick"}">${p.nobet ? "Where we leaned" : "Our pick"}</span>` : ""}</span><span class="xs soft">${means(a.code)}<span class="obp">${means(a.code) ? ". " : ""}Price ${price || "not checked"}</span></span><button class="more" data-betwhy="${id}" aria-expanded="${openBet.has(id)}" style="min-height:0;align-self:flex-start;padding:2px 0">Why</button></span>
+<span class="obnums${add ? " can" : ""}"><span class="num obpct">${Math.round(a.chance)}%</span><span class="sm obprice ${price ? "" : "soft"}">${price || "not checked"}</span>${chip(levelOf(a.chance))}${add ? (a.ours ? "<span></span>" : `<button class="add" data-own="${id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>`) : ""}</span></div>${openBet.has(id) ? betWhy(p, a) : ""}`; };
   const group = (title, list) => list.length ? `<div class="panel" style="gap:0"><div class="ob obhead"><h3 class="h2">${title}</h3><span class="obnums${add ? " can" : ""} xs soft"><span>Our chance</span><span class="obprice">Price</span><span></span>${add ? "<span></span>" : ""}</span></div>${list.map(row).join("")}</div>` : "";
   return `${group("Who wins", all.filter(a => !goals(a)))}${group("Goals", all.filter(goals))}
 <p class="xs soft">Every number here comes from the same score map, so they always agree with each other. Only the main pick has had its price checked against our chance.</p>`;
@@ -1799,7 +1825,7 @@ async function loadDeep(fid){
     const r = await fetch(SB.url + "/functions/v1/deep", {method: "POST", headers: {"Content-Type": "application/json", apikey: SB.key, "x-admin-key": ownerKey()}, body: JSON.stringify({action: "read", fixture_id: +fid})});
     let out = null; try { out = await r.json(); } catch (e) {}
     if (!r.ok || !out) throw new Error(out && out.error ? out.error : "The research answered " + r.status);
-    const n = out.notes;
+    const n = out.notes; d.card = out.card || null;
     if (n && n.text) d.text = String(n.text).replace(/^RESEARCH NOTES[^\n]*\n/, "");
     else d.msg = n ? "The research on this game is still running. Try again in a minute." : "This game has not had its in-depth research yet.";
   } catch (e) { d.msg = say(e); }
@@ -1850,7 +1876,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 93</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 94</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1964,7 +1990,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 93, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 94, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
@@ -1979,6 +2005,7 @@ function render(){
 }
 const ownBy = {};
 document.addEventListener("click", e => {
+  const bw = e.target.closest("[data-betwhy]"); if (bw) { const id = bw.dataset.betwhy; if (openBet.has(id)) openBet.delete(id); else { openBet.add(id); const q = byId(id.split("~")[1]); if (ownerKey() && q && q.fixture && !DEEP[q.fixture]) loadDeep(q.fixture); } render(); return; }
   const sm = e.target.closest("[data-why]"); if (sm) { const id = sm.dataset.why; if (openWhy.has(id)) openWhy.delete(id); else openWhy.add(id); render(); return; }
   const card = e.target.closest("[data-go]"); if (card && !e.target.closest("a,button,input,label,select,summary")) { location.hash = "#" + card.dataset.go; return; }
   const t = e.target.closest("[data-day],[data-call],[data-league],[data-own],[data-lv],[data-filt],[data-sortk],[data-where],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
