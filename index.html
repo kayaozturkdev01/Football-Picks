@@ -108,6 +108,7 @@ a{color:inherit}
 .rnote b{font-weight:650;color:var(--long)}
 .favline{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:15px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
 .favline b{font-weight:650}
+.favline.likely{font-size:14px;padding:8px 12px;color:var(--soft)}.favline.likely b{font-weight:600;color:var(--ink)}.favline.likely.one{padding:6px 12px}
 .tbl{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}
 .tbl th,.tbl td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
 .tbl th{font-weight:600}
@@ -406,7 +407,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 98)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 99)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -819,8 +820,19 @@ function passBets(p){
   return (p._pb = out.map(x => Object.assign(x, {level: levelOf(x.chance)})).sort((x, y) => levelRank(x.level) - levelRank(y.level)));
 }
 const cardLevels = p => isPass(p) ? passBets(p).map(x => x.level) : [p.level];
-const passRows = p => passBets(p).filter(x => lvAll() || picksLv.has(x.level)).map(x => { const aid = "a~" + p.id + "~" + x.code, leg = x.code && canAdd(p) ? legOf(aid) : null, on = own.includes(aid);
-  return `<span class="favline likely"><span class="col" style="gap:2px;min-width:0"><b>${esc(x.label)}</b><span class="soft sm">${x.note}, not recommended${x.price != null ? ". Price " + Math.round(x.price) : ""}</span></span><span class="row" style="gap:10px;margin-left:auto"><span class="num sm">${Math.round(x.chance)}%</span>${chip(x.level)}${leg ? `<button class="add" data-own="${aid}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span></span>`; }).join("");
+// One quiet box for a bet that is on the card but is not a recommendation.
+const quietBox = (p, x) => { const aid = "a~" + p.id + "~" + x.code, leg = x.code && canAdd(p) ? legOf(aid) : null, on = own.includes(aid);
+  // Under a recommended pick the box is one short line, so the card stays short and the pick stays the thing you see.
+  const words = x.one ? `<span style="min-width:0"><b>${esc(x.label)}</b> <span class="soft sm">${x.note}, not recommended</span></span>` : `<span class="col" style="gap:2px;min-width:0"><b>${esc(x.label)}</b><span class="soft sm">${x.note}, not recommended${x.price != null ? ". Price " + Math.round(x.price) : ""}</span></span>`;
+  return `<span class="favline likely${x.one ? " one" : ""}">${words}<span class="row" style="gap:10px;margin-left:auto"><span class="num sm">${Math.round(x.chance)}%</span>${chip(x.level || levelOf(x.chance))}${leg ? `<button class="add" data-own="${aid}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span></span>`; };
+const passRows = p => passBets(p).filter(x => lvAll() || picksLv.has(x.level)).map(x => quietBox(p, x)).join("");
+// A GAME WITH A RECOMMENDED BET is laid out the same way: the pick first and standing out, its favourite bets boxed under it, and then, in
+// one quiet box, the likeliest other bet on the game (Balanced or Low risk, not above 88) that is not already shown. One box only: a card
+// with a row of equal-looking bets would hide the pick and invite adding them all.
+const otherRow = p => { if (p.nobet || p.pulled || p.result || p.noprice || !p.pick || favOf(p, 1) || favOf(p, 2) || favOf(p, 3)) return "";   // a card that already carries favourite bets has enough on it
+  const w2 = favOf(p, 2), shown = [1, 3].map(by => favOf(p, by)).filter(Boolean).map(w => w[0]).concat(w2 ? [w2[0] + "2"] : []);
+  const x = alts(p).map(y => Object.assign({}, y, {price: y.price != null ? y.price : obPrice(p, y.code)})).filter(y => !y.ours && y.code !== "D" && !shown.includes(y.code) && y.chance >= 55 && (y.price != null ? y.price : y.chance) <= 88)[0];
+  return x ? quietBox(p, Object.assign(x, {note: "also likely", one: true})) : ""; };
 function reasonNote(p){
   // A pick outside the first divisions: it is there because it cleared a higher bar.
   if (p.outside && !p.result && p.kind !== "reason" && p.kind !== "daily") return `<span class="rnote"><b>An exception.</b> We pick league games in a country's first division as a rule. A cup game or a second-division game goes up only when our chance beats the price by ${Math.round(p.outside) || 3} points or more, and this one does.</span>`;
@@ -862,7 +874,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${kt(p)}</span>
 <span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " + p.pick : isPass(p) ? "No recommended bet" : "Leaned " + p.pick) : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${kt(p)}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${isPass(p) ? "" : gauge(p.chance, p.noprice ? null : p.price) + gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side"><span class="row wrap" style="gap:6px">${isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${passRows(p)}${fold}</div>`;
+<span class="side"><span class="row wrap" style="gap:6px">${isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${passRows(p)}${otherRow(p)}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -1934,7 +1946,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 98</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 99</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -2048,7 +2060,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 98, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 99, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
