@@ -408,7 +408,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 102)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 103)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -464,6 +464,8 @@ async function loadRemote(quiet){
       const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","cagey","daily","hard"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (Array.isArray(ex.win) && ex.win.length >= 2 && (ex.win[0] === "H" || ex.win[0] === "A")) o.win = ex.win; // the favourite to win, a recommended bet of its own: [side, price, our chance]
       if (Array.isArray(ex.win2) && ex.win2.length >= 2 && (ex.win2[0] === "H" || ex.win2[0] === "A")) o.win2 = ex.win2;
+      // THE RESEARCH'S OWN CALL, where it was a side to win and differs from the bet the rule chose: on trial, with a count of its own.
+      if (ex.ai && typeof ex.ai.pick === "string" && / to win$/.test(ex.ai.pick) && +ex.ai.chance > 0) o.ai = {pick: ex.ai.pick, chance: +ex.ai.chance, price: ex.ai.price != null && isFinite(+ex.ai.price) ? +ex.ai.price : null};
       if (Array.isArray(ex.mwin) && ex.mwin.length >= 2 && (ex.mwin[0] === "H" || ex.mwin[0] === "A")) o.mwin = ex.mwin; // the side that has to win, to win: [side, price, our chance] // the same side to win by two or more: [side, price]
       // THE REPLAY MARKS (a private prototype, at the owner's word; used only in the owner's own browser, where the owner key is saved: every other visitor
       // gets the picks exactly as they were shown): rp.out is a settled pick today's rules would not make; rp.win and rp.win2 are
@@ -838,12 +840,20 @@ const cardLevels = p => passMain(p) ? [passMain(p).level] : isPass(p) ? passBets
 // One quiet box for a bet that is on the card but is not a recommendation.
 const quietBox = (p, x) => { const aid = "a~" + p.id + "~" + x.code, leg = x.code && canAdd(p) ? legOf(aid) : null, on = own.includes(aid);
   // Under a recommended pick the box is one short line, so the card stays short and the pick stays the thing you see.
-  const words = x.one ? `<span style="min-width:0"><b>${esc(x.label)}</b> <span class="soft sm">${x.note}, not recommended</span></span>` : `<span class="col" style="gap:2px;min-width:0"><b>${esc(x.label)}</b><span class="soft sm">${x.note}, not recommended${x.price != null ? ". Price " + Math.round(x.price) : ""}</span></span>`;
+  const words = x.one ? `<span style="min-width:0"><b>${esc(x.label)}</b> <span class="soft sm">${x.note}${x.bare ? "" : ", not recommended"}</span></span>` : `<span class="col" style="gap:2px;min-width:0"><b>${esc(x.label)}</b><span class="soft sm">${x.note}, not recommended${x.price != null ? ". Price " + Math.round(x.price) : ""}</span></span>`;
   return `<span class="favline likely${x.one ? " one" : ""}">${words}<span class="row" style="gap:10px;margin-left:auto"><span class="num sm">${Math.round(x.chance)}%</span>${chip(x.level || levelOf(x.chance))}${leg ? `<button class="add" data-own="${aid}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span></span>`; };
 const passRows = p => passBets(p).filter(x => lvAll() || picksLv.has(x.level)).map(x => quietBox(p, x)).join("");
 // A GAME WITH A RECOMMENDED BET is laid out the same way: the pick first and standing out, its favourite bets boxed under it, and then, in
 // one quiet box, the likeliest other bet on the game (Balanced or Low risk, not above 88) that is not already shown. One box only: a card
 // with a row of equal-looking bets would hide the pick and invite adding them all.
+// The research's own win call, as a quiet box on the card: shown while the game is still to finish, never above a price of 88, and not where the
+// card already leads with that bet or boxes that side as a favourite.
+function aiCall(p){
+  if (!p.ai || p.result || p.pulled) return null; const t = String(p.match || "").split(" v "), code = p.ai.pick === t[0] + " to win" ? "H" : p.ai.pick === t[1] + " to win" ? "A" : "";
+  if (!code || (p.ai.price != null ? p.ai.price : p.ai.chance) > 88 || (!p.nobet && p.pick === p.ai.pick) || (passMain(p) && passMain(p).label === p.ai.pick) || [1, 3].some(by => favOf(p, by) && favOf(p, by)[0] === code)) return null;
+  return {code, label: p.ai.pick, chance: p.ai.chance, price: p.ai.price, level: levelOf(p.ai.chance), note: "the research's own call, on trial", bare: true, one: true};
+}
+const aiRow = p => { const x = aiCall(p); return x ? quietBox(p, x) : ""; };
 const otherRow = p => { if (p.nobet || p.pulled || p.result || p.noprice || !p.pick || favOf(p, 1) || favOf(p, 2) || favOf(p, 3)) return "";   // a card that already carries favourite bets has enough on it
   const w2 = favOf(p, 2), shown = [1, 3].map(by => favOf(p, by)).filter(Boolean).map(w => w[0]).concat(w2 ? [w2[0] + "2"] : []);
   const x = alts(p).map(y => Object.assign({}, y, {price: y.price != null ? y.price : obPrice(p, y.code)})).filter(y => !y.ours && y.code !== "D" && !shown.includes(y.code) && y.chance >= 55 && (y.price != null ? y.price : y.chance) <= 88)[0];
@@ -889,7 +899,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${ktNow(p)}</span>
 <span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " + p.pick : isPass(p) ? (passMain(p) ? esc(passMain(p).label) : "No recommended bet") : "Leaned " + p.pick) : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${ktNow(p)}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${passMain(p) ? gauge(passMain(p).chance, passMain(p).price) + gkey(passMain(p).chance, passMain(p).price) : isPass(p) ? "" : gauge(p.chance, p.noprice ? null : p.price) + gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side"><span class="row wrap" style="gap:6px">${passMain(p) ? chip(passMain(p).level) : isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${passMain(p) ? (m => m.fav ? `<span class="tag good">${m.fav === 2 ? "Favourite by two" : m.fav === 3 ? "Has to win" : "Favourite to win"}</span>` : `<span class="tag plain">${m.price != null ? "Not recommended: no edge in its price" : "Not recommended: its price is not checked"}</span>`)(passMain(p)) + liveTag(p) : status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${passMain(p) ? passAdd(p) : mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${passRows(p)}${otherRow(p)}${fold}</div>`;
+<span class="side"><span class="row wrap" style="gap:6px">${passMain(p) ? chip(passMain(p).level) : isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${passMain(p) ? (m => m.fav ? `<span class="tag good">${m.fav === 2 ? "Favourite by two" : m.fav === 3 ? "Has to win" : "Favourite to win"}</span>` : `<span class="tag plain">${m.price != null ? "Not recommended: no edge in its price" : "Not recommended: its price is not checked"}</span>`)(passMain(p)) + liveTag(p) : status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${passMain(p) ? passAdd(p) : mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${passRows(p)}${aiRow(p) || otherRow(p)}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -1938,8 +1948,11 @@ function livePanel(){
   const favs = favItems().filter(x => x.day >= ENGINE_FROM && !x.replayed), all = main.concat(favs), open = DATA.picks.filter(p => p.day >= ENGINE_FROM && !p.result && counted(p) && !p.early).length;
   const won = l => l.filter(x => x.result === "Won").length, say = l => l.length ? `${won(l)} of ${l.length} (${Math.round(100 * won(l) / l.length)}%)` : "none yet", st = l => l.length ? ((v => (v >= 0 ? "+" : "") + v.toFixed(1))(l.reduce((a, x) => a + (x.result === "Won" ? (100 - x.price) / x.price : -1), 0))) : "";
   const row = (name, l) => `<tr><td>${name}</td><td>${say(l)}</td><td>${st(l)}</td></tr>`;
+  // The research's own win calls, on trial: every finished game where the research would have backed a side to win and the rule chose another bet.
+  const calls = DATA.picks.filter(p => p.ai && p.ai.price != null && p.ai.price <= 88 && !p.early).map(p => { const m = /^(\d+)\s*-\s*(\d+)/.exec(String(p.score || "")), t = String(p.match || "").split(" v "); if (!m) return null; const home = p.ai.pick === t[0] + " to win", away = p.ai.pick === t[1] + " to win"; return home || away ? {result: (home ? +m[1] > +m[2] : +m[2] > +m[1]) ? "Won" : "Lost", price: p.ai.price} : null; }).filter(Boolean);
   return `<div class="panel" id="livepanel"><h2 class="h2">This engine's own record, since ${toDate(ENGINE_FROM).toLocaleDateString("en-GB", {day: "numeric", month: "long"})}</h2>
 <span class="soft sm">Real bets only: shown before kick-off by the engine as it is now, counted from zero. Nothing replayed is in here. ${open ? open + " still to play." : ""}</span>
+<span class="sm" id="aicalls"><b style="font-weight:650">The research's own win calls, on trial:</b> ${say(calls)}${calls.length ? ", " + st(calls) + " stakes" : ""}. <span class="soft">Every finished game where the research would have backed a side to win and the rule chose another bet. Not in the record above.</span></span>
 <div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th><th>Won</th><th>Stakes</th></tr></thead><tbody>${row("<b>All recommended</b>", all)}${row("Low risk", all.filter(x => x.level === "low"))}${row("Balanced", all.filter(x => x.level === "bal"))}${row("Main picks", main)}${row("Favourites to win", favs.filter(x => x.fav === 1))}${row("Favourites by two or more", favs.filter(x => x.fav === 2))}${row("Sides that had to win", favs.filter(x => x.fav === 3))}${row("Picks of the day, counted apart", day)}<tr><td colspan="3" class="soft sm">By kind of competition</td></tr>${row("First divisions", all.filter(x => compKind(x.league) === "top"))}${row("European games", all.filter(x => compKind(x.league) === "eu"))}${row("Domestic cups", all.filter(x => compKind(x.league) === "cup"))}${row("Second divisions", all.filter(x => compKind(x.league) === "second"))}</tbody></table></div></div>`;
 }
 function replayPanel(){
@@ -1963,7 +1976,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 102</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 103</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -2077,7 +2090,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 102, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 103, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
