@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 91)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 92)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -544,7 +544,7 @@ function badges(p){ const [h, a] = teams(p); return `<span class="row" style="ga
 const BIG = /\b(real madrid|barcelona|atletico madrid|bayern|dortmund|leverkusen|paris saint germain|psg|marseille|manchester city|manchester united|liverpool|arsenal|chelsea|tottenham|newcastle|juventus|inter|internazionale|milan|napoli|roma|galatasaray|fenerbahce|besiktas|ajax|psv|feyenoord|benfica|porto|sporting cp|sporting lisbon|celtic|rangers)\b/;
 const plainName = t => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ı/g, "i").replace(/[^a-z0-9 ]/g, " ").replace(/\b(fc|cf|ac|sc|de)\b/g, " ").replace(/\s+/g, " ").trim();
 const isBig = p => BIG.test(plainName((p.raw && p.raw.match) || p.match));
-const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /resting/.test(t) ? "stronger side resting players" : /out of form/.test(t) ? "team out of form" : /tired/.test(t) ? "team tired or rotating" : /reason to win/.test(t) ? "little to play for" : /confidence/.test(t) ? "team low on confidence" : /strong enough/.test(t) ? "not a strong enough favourite" : /long shot/.test(t) ? "too much of a long shot" : /cagey/.test(t) ? "a cagey game, and no bet on it pays" : /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "not enough information" : /not checked/.test(t) ? "no price found" : "passed"; };
+const whyNot = p => { const t = String(p.error || "").replace(/\s*\(.*$/, "").toLowerCase(); return /beats? its price/.test(t) ? "no edge in the price" : /unpredictable/.test(t) ? "too unpredictable: several signs of a tight game" : /usual eleven|well covered/.test(t) ? "the favourite is short of key players" : /resting/.test(t) ? "stronger side resting players" : /out of form/.test(t) ? "team out of form" : /tired/.test(t) ? "team tired or rotating" : /reason to win/.test(t) ? "little to play for" : /confidence/.test(t) ? "team low on confidence" : /strong enough/.test(t) ? "not a strong enough favourite" : /long shot/.test(t) ? "too much of a long shot" : /cagey/.test(t) ? "a cagey game, and no bet on it pays" : /derby|close/.test(t) ? "too close to call" : /fair/.test(t) ? "no edge in the price" : /bit high/.test(t) ? "price a bit high" : /too high/.test(t) ? "price too high" : /enough/.test(t) ? "research still to be completed" : /not checked/.test(t) ? "no price found" : "passed"; };
 // A game the engine researched and passed on still has a full card. This turns it into something the page can draw, marked as no bet.
 // An early look made before any bookmaker price is out: shown as the way the research leans, clearly marked, not as a bet.
 const earlyLean = p => p && p.early && !p.pick && p.status === "skipped" && p.lean && p.chance != null && p.chance >= 55 && whyNot(p) === "no price found" ? Object.assign({}, p, {pick: p.lean, noprice: true, verdict: null}) : null;
@@ -879,7 +879,7 @@ function viewPicks(){
 ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">today so far</span></a>` : ""}</div>
 <div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
-${!past && (all.length || ops.length || inPlay.length || liveTab) ? `<div class="filt"><button class="more" data-filt="1" aria-expanded="${filtOpen}" style="min-height:40px">Filter and sort${fN ? " · " + fN : ""}</button>${fSum ? `<span class="soft sm">${fSum}</span>` : ""}${fN ? `<button class="more" data-filt="reset" style="min-height:40px">Clear</button>` : ""}${offN ? `<span class="soft sm">${offN} not listed in the US ${offN > 1 ? "are" : "is"} hidden. <a class="go" href="#settings">Change</a></span>` : ""}</div>
+${!past && (all.length || ops.length || inPlay.length || liveTab) ? `<div class="filt"><button class="more" data-filt="1" aria-expanded="${filtOpen}" style="min-height:40px">Filter and sort${fN ? " · " + fN : ""}</button>${ownerKey() ? `<button class="more" data-ow="goresearch" style="min-height:40px" title="These are our games. Run the full research on any other game.">Analyse any game</button>` : ""}${fSum ? `<span class="soft sm">${fSum}</span>` : ""}${fN ? `<button class="more" data-filt="reset" style="min-height:40px">Clear</button>` : ""}${offN ? `<span class="soft sm">${offN} not listed in the US ${offN > 1 ? "are" : "is"} hidden. <a class="go" href="#settings">Change</a></span>` : ""}</div>
 ${filtOpen ? `<div class="panel filtp">
 <div class="frow"><span class="soft sm">Show</span><div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All games (${placed.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button>${day === TODAY ? `<button class="day" role="tab" data-pview="live" aria-pressed="${liveTab}">Live now${inPlay.length ? " (" + inPlay.length + ")" : ""}</button>` : ""}</div></div>
 <div class="frow"><span></span><span class="soft sm">★ Recommended is a pick at a fair price or better, for your usual stake. ${restSays.length ? "All games adds " + (restSays.length > 1 ? restSays.slice(0, -1).join(", ") + " and " + restSays[restSays.length - 1] : restSays[0]) + "." : "Today every game listed is recommended."}</span></div>
@@ -1798,6 +1798,8 @@ async function loadReplay(){
 // THIS ENGINE'S OWN RECORD, for the owner only: real bets shown before kick-off from the day this engine went live, counted from zero.
 // Nothing replayed is in it. It is the number to hold the replay against.
 const ENGINE_FROM = "2026-12-19";
+// The kind of competition a game is in. League games, European nights and cup ties play differently, so each kind is counted on its own.
+const compKind = lg => { const l = String(lg || ""); return /champions league|europa|conference league/i.test(l) ? "eu" : /cup|copa|coupe|coppa|pokal|ta[çc]a|beker|kupa/i.test(l) ? "cup" : /championship|la ?liga ?2|segunda|serie b|2\. ?bundesliga|ligue 2|eerste|league (one|two)|^1\. lig\b/i.test(l) ? "second" : "top"; };
 function livePanel(){
   const picks = DATA.picks.filter(p => p.day >= ENGINE_FROM && p.day <= TODAY && p.result && counted(p)), main = picks.filter(p => p.kind !== "daily"), day = picks.filter(p => p.kind === "daily");
   const favs = favItems().filter(x => x.day >= ENGINE_FROM && !x.replayed), all = main.concat(favs), open = DATA.picks.filter(p => p.day >= ENGINE_FROM && !p.result && counted(p) && !p.early).length;
@@ -1805,7 +1807,7 @@ function livePanel(){
   const row = (name, l) => `<tr><td>${name}</td><td>${say(l)}</td><td>${st(l)}</td></tr>`;
   return `<div class="panel" id="livepanel"><h2 class="h2">This engine's own record, since ${toDate(ENGINE_FROM).toLocaleDateString("en-GB", {day: "numeric", month: "long"})}</h2>
 <span class="soft sm">Real bets only: shown before kick-off by the engine as it is now, counted from zero. Nothing replayed is in here. ${open ? open + " still to play." : ""}</span>
-<div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th><th>Won</th><th>Stakes</th></tr></thead><tbody>${row("<b>All recommended</b>", all)}${row("Low risk", all.filter(x => x.level === "low"))}${row("Balanced", all.filter(x => x.level === "bal"))}${row("Main picks", main)}${row("Favourites to win", favs.filter(x => x.fav === 1))}${row("Favourites by two or more", favs.filter(x => x.fav === 2))}${row("Sides that had to win", favs.filter(x => x.fav === 3))}${row("Picks of the day, counted apart", day)}</tbody></table></div></div>`;
+<div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th><th>Won</th><th>Stakes</th></tr></thead><tbody>${row("<b>All recommended</b>", all)}${row("Low risk", all.filter(x => x.level === "low"))}${row("Balanced", all.filter(x => x.level === "bal"))}${row("Main picks", main)}${row("Favourites to win", favs.filter(x => x.fav === 1))}${row("Favourites by two or more", favs.filter(x => x.fav === 2))}${row("Sides that had to win", favs.filter(x => x.fav === 3))}${row("Picks of the day, counted apart", day)}<tr><td colspan="3" class="soft sm">By kind of competition</td></tr>${row("First divisions", all.filter(x => compKind(x.league) === "top"))}${row("European games", all.filter(x => compKind(x.league) === "eu"))}${row("Domestic cups", all.filter(x => compKind(x.league) === "cup"))}${row("Second divisions", all.filter(x => compKind(x.league) === "second"))}</tbody></table></div></div>`;
 }
 function replayPanel(){
   const d = RP.data, cell = a => a && a[1] ? `${a[0]} of ${a[1]} (${Math.round(100 * a[0] / a[1])}%)` : "none", st = a => a && a[1] ? (a[2] >= 0 ? "+" : "") + (+a[2]).toFixed(1) : "";
@@ -1828,9 +1830,9 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 91</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 92</span></span></div>
 ${healthPanel()}
-<div class="panel"><div class="row between wrap"><h2 class="h2">Research a game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
+<div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
 <div class="row wrap" style="gap:8px"><input class="inp" style="flex:1;min-width:200px" placeholder="Search a team or competition" aria-label="Search a team or competition" data-f="q" value="${esc(ow.q)}"><button class="btn" data-ow="all" aria-pressed="${ow.all}">Every competition</button><button class="btn" data-ow="reload">Reload</button></div>
 ${ow.busy ? `<span class="tag warn" style="align-self:flex-start">Starting ${esc(ow.busy)}</span>` : ""}${ow.rmsg ? `<span class="tag bad" style="align-self:flex-start;white-space:normal">${ow.rmsg}</span>` : ""}
@@ -1887,6 +1889,7 @@ async function ownerAct(t){
   }
   if (a === "forget") { save("fp_owner", ""); ow.ping = null; ow.learn = null; ow.cache = {}; RP.data = null; return render(); }
   if (a === "replay") return loadReplay();
+  if (a === "goresearch") { ow.focus = true; if (location.hash === "#owner") render(); else location.hash = "#owner"; return; }
   if (a === "date") { ow.date = t.dataset.id; render(); return ownerOpen(); }
   if (a === "all") { ow.all = !ow.all; return render(); }
   if (a === "reload") { delete ow.cache[ow.date]; return loadGames(); }
@@ -1926,7 +1929,7 @@ function render(){
   else if (h === "welcome") v.innerHTML = viewLeagues(true);
   else if (h === "leagues") v.innerHTML = viewLeagues(false);
   else if (h === "settings") v.innerHTML = viewSettings();
-  else if (h === "owner") v.innerHTML = viewOwner();
+  else if (h === "owner") { v.innerHTML = viewOwner(); if (ow.focus) { ow.focus = false; setTimeout(() => { const el = document.getElementById("research"); if (el) el.scrollIntoView({block: "start"}); }, 0); } }
   else if (h === "safe") v.innerHTML = viewSafe();
   else if (h === "guide") v.innerHTML = viewGuide();
   else if (h === "ask") { v.innerHTML = viewAsk(); tab = "ask"; }
@@ -1940,7 +1943,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 91, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 92, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
