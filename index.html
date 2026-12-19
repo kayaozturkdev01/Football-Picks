@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 94)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 95)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -882,7 +882,7 @@ function viewPicks(){
   // What the Filter button says while it is closed: how many choices differ from the usual, and which.
   const fParts = [liveTab ? "Live now" : picksTab === "rec" ? "Recommended" : "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), sortOn().join() === "ours" ? "" : sortOn().map(k => (SORTS.find(x => x[0] === k) || [])[1] || "").filter(Boolean).join(" then ")].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || tierOf(a) - tierOf(b) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
-  if (liveTab) body = inPlay.length || ops.length ? ops.map(openingCard).join("") + inPlay.slice().sort((a, b) => koAt(a) - koAt(b)).map(fixture).join("") : `<div class="panel" style="align-items:flex-start"><h2 class="h2">No game is in play</h2><p class="soft">From kick-off, each of today's picks shows here with the live score.</p></div>`;
+  if (liveTab) body = (ownerKey() ? callsPanel() : "") + (inPlay.length || ops.length ? ops.map(openingCard).join("") + inPlay.slice().sort((a, b) => koAt(a) - koAt(b)).map(fixture).join("") : `<div class="panel" style="align-items:flex-start"><h2 class="h2">No game is in play</h2><p class="soft">From kick-off, each of today's picks shows here with the live score.</p></div>`);
   else if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets a preview first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
   else if (past && mine.length) body = `<div class="panel" style="gap:0">${mine.filter(p => !(p.rp && p.rp.out)).concat(favItems().filter(x => x.day === day)).sort((a, b) => levelRank(a.level) - levelRank(b.level)).map(doneLine).join("")}</div>`;
   else if (!all.length && (over.length || due.length)) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Today's games are over</h2><p class="soft">${over.length ? overWon + " won and " + (over.length - overWon) + " lost out of " + over.length + " picks. " : ""}${!over.length && dueSays ? dueSays[0].toUpperCase() + dueSays.slice(1) + "." : ""}</p></div>`;
@@ -1812,6 +1812,29 @@ function healthPanel(){
 // THE REPLAY, for the owner only: every settled game run through today's rules, beside the picks as they were really shown.
 // It comes from a function that needs the owner key. It is a back-test and never touches the Record.
 const RP = {data: null, versions: [], busy: false, msg: ""};
+// IN-GAME LIVEC, ON TRIAL, for the owner only. The server writes each one down the moment its conditions are met, with the price at that
+// moment, and grades it at full time. They have a record of their own and are in no other number on the site.
+const LIVEC = {day: "", data: null, at: 0, busy: false, msg: ""};
+async function loadLiveCalls(){
+  if (!ownerKey() || LIVEC.busy) return; LIVEC.busy = true;
+  try {
+    const r = await fetch(SB.url + "/functions/v1/calls", {method: "POST", headers: {"Content-Type": "application/json", apikey: SB.key, "x-admin-key": ownerKey()}, body: JSON.stringify({action: "list", day: TODAY})});
+    let out = null; try { out = await r.json(); } catch (e) {}
+    if (!r.ok || !out || !out.ok) throw new Error(out && out.error ? out.error : "The in-game calls answered " + r.status);
+    LIVEC.data = out; LIVEC.msg = "";
+  } catch (e) { LIVEC.msg = say(e); }
+  LIVEC.busy = false; LIVEC.day = TODAY; LIVEC.at = Date.now(); render();
+}
+function callsPanel(){
+  if (!LIVEC.busy && (LIVEC.day !== TODAY || Date.now() - LIVEC.at > 60000)) loadLiveCalls();
+  const d = LIVEC.data, rec = (d && d.record) || {}, all = rec.all, calls = ((d && d.calls) || []).slice().sort((a, b) => levelRank(a.level) - levelRank(b.level) || (a.at < b.at ? 1 : -1));
+  const recLine = all ? `So far ${all.won} won of ${all.n}, ${all.pl >= 0 ? "+" : ""}${all.pl} stakes at a flat stake.` + LEVELS.map(([k, l]) => rec["level:" + k] ? ` ${l}: ${rec["level:" + k].won} of ${rec["level:" + k].n}.` : "").join("") : "No call has finished yet, so there is no record to show.";
+  const row = c => `<div class="line" style="align-items:flex-start;gap:10px"><span class="col" style="gap:2px"><b class="sm" style="font-weight:650">${esc(c.note)}</b><span class="xs soft">${esc(c.match)}. Called at ${c.min} minutes, ${c.h}-${c.a}. Price ${c.price}, our number ${c.chance}.</span></span><span class="row wrap" style="gap:6px;justify-content:flex-end">${chip(c.level)}${c.won == null ? `<span class="tag plain">In play</span>` : `<span class="tag ${c.won ? "good" : "bad"}">${c.won ? "Won" : "Lost"} ${esc(c.final || "")}</span>`}</span></div>`;
+  return `<div class="panel" id="callspanel" style="gap:8px"><div class="row between wrap" style="gap:8px"><h2 class="h2">In-game calls</h2><span class="tag plain">On trial</span></div>
+<span class="soft sm">Each call is written down the moment its conditions are met and graded at full time. They are not recommended bets until their own record earns it.</span>
+<span class="sm">${recLine}</span>${LIVEC.msg ? `<span class="soft sm">${esc(LIVEC.msg)}</span>` : ""}
+${calls.length ? `<div class="col" style="gap:0">${calls.map(row).join("")}</div>` : `<span class="soft sm">${d ? "No call yet today. They appear here while games are in play." : "Loading"}</span>`}</div>`;
+}
 // THE IN-DEPTH RESEARCH, for the owner only: what the research passes found on this game, with their sources. It is read from the private
 // store on a tap and never sits in the public data.
 const DEEP = {};
@@ -1876,7 +1899,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 94</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 95</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1990,7 +2013,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 94, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 95, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
