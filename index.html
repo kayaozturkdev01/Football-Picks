@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 92)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 93)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -922,7 +922,8 @@ function viewPick(id){
 ${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a bet we recommend.</span>` : ""}
 <div class="row wrap" style="gap:8px">${chip(p.level)}${status(p)}<span class="soft sm">${p.league}, ${dayLabel(p.day)} ${kt(p)}</span></div></div>
 ${p.early && !p.result ? `<div class="panel earlybox" style="gap:4px"><span class="sm" style="font-weight:700">Preview</span><span class="soft">This game was researched days ahead, from what is known so far. Team news, press conferences and line-ups are not out yet, so the pick may change. The full research replaces it the day before the game.</span></div>` : ""}
-${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the preview</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the early pick" : "The preview said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
+${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the first look</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the pick" : "The first look said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
+${ownerKey() && p.fixture ? deepBox(p) : ""}
 ${xiNote(p, true)}
 ${happened(p)}
 ${lead}
@@ -1785,6 +1786,25 @@ function healthPanel(){
 // THE REPLAY, for the owner only: every settled game run through today's rules, beside the picks as they were really shown.
 // It comes from a function that needs the owner key. It is a back-test and never touches the Record.
 const RP = {data: null, versions: [], busy: false, msg: ""};
+// THE IN-DEPTH RESEARCH, for the owner only: what the research passes found on this game, with their sources. It is read from the private
+// store on a tap and never sits in the public data.
+const DEEP = {};
+function deepBox(p){
+  const d = DEEP[p.fixture];
+  return `<div class="panel" style="gap:6px"><div class="row between wrap" style="gap:8px"><span class="sm" style="font-weight:700">In-depth research</span><button class="btn" data-ow="deep" data-id="${p.fixture}"${d && d.busy ? " disabled" : ""}>${d && d.busy ? "Loading" : d && d.text ? "Refresh" : "Show"}</button></div>${d && d.msg ? `<span class="soft sm">${esc(d.msg)}</span>` : ""}${d && d.text ? `<div class="soft sm" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d.text)}</div>` : !d ? `<span class="soft sm">Everything the research found on this game, with its sources. Only you see this.</span>` : ""}</div>`;
+}
+async function loadDeep(fid){
+  const d = DEEP[fid] = DEEP[fid] || {}; if (d.busy) return; d.busy = true; d.msg = ""; render();
+  try {
+    const r = await fetch(SB.url + "/functions/v1/deep", {method: "POST", headers: {"Content-Type": "application/json", apikey: SB.key, "x-admin-key": ownerKey()}, body: JSON.stringify({action: "read", fixture_id: +fid})});
+    let out = null; try { out = await r.json(); } catch (e) {}
+    if (!r.ok || !out) throw new Error(out && out.error ? out.error : "The research answered " + r.status);
+    const n = out.notes;
+    if (n && n.text) d.text = String(n.text).replace(/^RESEARCH NOTES[^\n]*\n/, "");
+    else d.msg = n ? "The research on this game is still running. Try again in a minute." : "This game has not had its in-depth research yet.";
+  } catch (e) { d.msg = say(e); }
+  d.busy = false; render();
+}
 async function loadReplay(){
   if (RP.busy) return; RP.busy = true; RP.msg = ""; render();
   try {
@@ -1830,7 +1850,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 92</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 93</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -1889,6 +1909,7 @@ async function ownerAct(t){
   }
   if (a === "forget") { save("fp_owner", ""); ow.ping = null; ow.learn = null; ow.cache = {}; RP.data = null; return render(); }
   if (a === "replay") return loadReplay();
+  if (a === "deep") return loadDeep(t.dataset.id);
   if (a === "goresearch") { ow.focus = true; if (location.hash === "#owner") render(); else location.hash = "#owner"; return; }
   if (a === "date") { ow.date = t.dataset.id; render(); return ownerOpen(); }
   if (a === "all") { ow.all = !ow.all; return render(); }
@@ -1943,7 +1964,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 92, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 93, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
