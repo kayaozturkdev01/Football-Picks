@@ -406,7 +406,7 @@ let oopsSaid = "";
 function oops(e, where){
   try { const m = String((e && (e.message || e.reason && e.reason.message || e.reason)) || e).slice(0, 160); if (!m || m === oopsSaid || /ResizeObserver|Script error/.test(m)) return; oopsSaid = m;
     let b = document.getElementById("oops"); if (!b) { b = document.createElement("div"); b.id = "oops"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 97)"; try { console.error(e); } catch (x) {} } catch (x) {}
+    b.textContent = "Part of this page failed" + (where ? " (" + where + ")" : "") + ". Please send us this line: " + m + " (version 98)"; try { console.error(e); } catch (x) {} } catch (x) {}
 }
 window.addEventListener("error", e => oops(e.error || e.message));
 window.addEventListener("unhandledrejection", e => oops(e.reason));
@@ -747,16 +747,22 @@ const earlyNote = p => `<span class="earlynote"><b>Preview.</b> ${p && p.noprice
 const openWhy = new Set(); let slipOpen = false;
 // The sort is a set of choices, like the risk levels: press one or several. The list is sorted by the first one pressed, and each next one settles
 // what the one before leaves level (kick-off time first, then the most likely within each kick-off time, and so on). None pressed means Top games.
-const SORT_KEYS = ["ours", "ko", "likely", "value"];
+const SORT_KEYS = ["league", "ours", "ko", "likely", "value"];
 let picksSort = (v => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []).filter((k, i, a) => SORT_KEYS.includes(k) && a.indexOf(k) === i))(load("fp_sort", []));
-const sortOn = () => (picksSort.length ? picksSort : ["ours"]);
+const sortOn = () => (picksSort.length ? picksSort : ["league"]);   // by league unless the reader chose otherwise (the owner, 19 Dec 2026)
 // The risk levels the visitor wants to see on the Picks page. Kept on the device. All four are on to start with.
 const ALL_LV = () => new Set(LEVELS.map(l => l[0]));
 let filtOpen = false;
-const SORTS = [["ours", "Top games"], ["ko", "Kick-off time"], ["likely", "Most likely"], ["value", "Best value"]];
+const SORTS = [["league", "League"], ["ours", "Top games"], ["ko", "Kick-off time"], ["likely", "Most likely"], ["value", "Best value"]];
 // WHICH GAMES: everything, the top five leagues, the top ten, the top fifteen, or only the big clubs. The league choices count domestic leagues; the three European
 // competitions (Champions League, Europa League, Conference League) are always kept on top of them. Kept on this device like the other filters.
 const TOP5 = ["Premier League", "La Liga", "Serie A", "Bundesliga", "Ligue 1"], TOP10 = TOP5.concat(["Eredivisie", "Primeira Liga", "Belgian Pro League", "Süper Lig", "Scottish Premiership"]), TOP15 = TOP10.concat(["Greek Super League", "Super League, Greece", "Austrian Bundesliga", "Swiss Super League", "Danish Superliga", "Czech First League"]), EURO = ["Champions League", "Europa League", "Conference League"];
+// THE LIST BY LEAGUE: the European competitions first, then the leagues in the order of the Top 15, then the rest by name. Each league is
+// headed by its name and country.
+const LG_COUNTRY = {"Premier League": "England", "Championship": "England", "FA Cup": "England", "Carabao Cup": "England", "La Liga": "Spain", "LaLiga 2": "Spain", "Copa del Rey": "Spain", "Serie A": "Italy", "Serie B": "Italy", "Coppa Italia": "Italy", "Bundesliga": "Germany", "2. Bundesliga": "Germany", "DFB-Pokal": "Germany", "Ligue 1": "France", "Ligue 2": "France", "Coupe de France": "France", "Eredivisie": "Netherlands", "KNVB Cup": "Netherlands", "Primeira Liga": "Portugal", "Taça de Portugal": "Portugal", "Süper Lig": "Türkiye", "Turkish Cup": "Türkiye", "Belgian Pro League": "Belgium", "Scottish Premiership": "Scotland", "Scottish Cup": "Scotland", "Austrian Bundesliga": "Austria", "Swiss Super League": "Switzerland", "Greek Super League": "Greece", "Danish Superliga": "Denmark", "Eliteserien": "Norway", "Allsvenskan": "Sweden", "Ekstraklasa": "Poland", "Czech First League": "Czechia", "Champions League": "Europe", "Europa League": "Europe", "Conference League": "Europe", "Croatian HNL": "Croatia", "Hungarian NB I": "Hungary", "Romanian Superliga": "Romania", "Saudi Pro League": "Saudi Arabia"};
+const lgParts = l => { const t = String(l || ""), m = t.match(/^(.*), ([^,]+)$/); return m ? [m[1], m[2]] : [t, LG_COUNTRY[t] || ""]; };
+const lgRank = l => { const i = EURO.concat(TOP15).indexOf(l); return i < 0 ? 99 : i; };
+const byLeague = (a, b) => lgRank(a.league) - lgRank(b.league) || String(a.league).localeCompare(String(b.league));
 const TOPS = [["", "All"], ["5", "Top 5 leagues"], ["10", "Top 10"], ["15", "Top 15"], ["big", "Big clubs"]];
 let picksTop = (v => TOPS.some(x => x[0] === v) ? v : "")(load("fp_top", ""));
 const topOk = p => !picksTop || (picksTop === "big" ? isBig(p) : (picksTop === "5" ? TOP5 : picksTop === "10" ? TOP10 : TOP15).concat(EURO).includes(p.league));
@@ -801,10 +807,20 @@ const favRow = (p, by) => { const w = favOf(p, by); if (!w) return ""; const r =
 const favItems = () => DATA.picks.filter(p => !p.pulled && p.day <= TODAY).flatMap(p => [1, 3, 2].map(by => { const w = favOf(p, by), r = favRes(p, by); if (!w || !r) return null; const pr = Math.round(w[1]);
   return {id: p.id + "-fav" + by, day: p.day, league: p.league, match: p.match, ko: p.ko, pick: favTeam(p, w) + " to win" + (by === 2 ? " by two or more" : ""), result: r, score: p.score || p.fscore, price: pr, chance: by !== 2 && +w[2] ? +w[2] : pr, level: favLevel(w, by), fav: by, pid: p.id, replayed: !!(p.rp && (by === 2 ? p.rp.win2 : by === 1 ? p.rp.win : false))}; }).filter(Boolean));
 const favLine = p => (p.pulled ? "" : favRow(p, 1) + favRow(p, 3) + favRow(p, 2));
-// On a game we passed on that shows no favourite bet: its likeliest Balanced or Low-risk bet, in the same box, plainly marked as not recommended.
-const likelyRow = p => { if (!p.nobet || p.pulled || p.result || p.noprice || favOf(p, 1) || favOf(p, 2) || favOf(p, 3)) return ""; const lk = likelyBet(p); if (!lk || lk.same) return "";   // where the engine leaned to that very bet, the card already says so
-  const aid = "a~" + p.id + "~" + lk.code, leg = canAdd(p) ? legOf(aid) : null, on = own.includes(aid);
-  return `<span class="favline likely"><span class="col" style="gap:2px;min-width:0"><b>${esc(lk.label)}</b><span class="soft sm">Likeliest bet on this game, not recommended${lk.price != null ? ". Price " + Math.round(lk.price) : ""}</span></span><span class="row" style="gap:10px;margin-left:auto"><span class="num sm">${Math.round(lk.chance)}%</span>${chip(levelOf(lk.chance))}${leg ? `<button class="add" data-own="${aid}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span></span>`; };
+// A GAME WE PASSED ON shows its bets as rows of their own, each with its chance, risk level and its own "+ Add": the likeliest Balanced or
+// Low-risk bet, and the bet the research leaned to. Neither is a recommendation, and the card says so. With the risk filter on, only the rows
+// of the chosen levels are shown.
+const isPass = p => !!p.nobet && !p.pulled && !p.result && !p.noprice;
+function passBets(p){
+  if (p._pb) return p._pb; if (!isPass(p)) return (p._pb = []);
+  const lk = favOf(p, 1) || favOf(p, 2) || favOf(p, 3) ? null : likelyBet(p), code = pickCode(p), out = [];
+  if (lk && !lk.same) out.push({code: lk.code, label: lk.label, chance: lk.chance, price: lk.price, note: "Likeliest bet on this game"});
+  out.push({code, label: p.pick, chance: p.chance, price: p.price, note: lk && lk.same ? "Likeliest bet on this game" : "Where the research leaned"});
+  return (p._pb = out.map(x => Object.assign(x, {level: levelOf(x.chance)})).sort((x, y) => levelRank(x.level) - levelRank(y.level)));
+}
+const cardLevels = p => isPass(p) ? passBets(p).map(x => x.level) : [p.level];
+const passRows = p => passBets(p).filter(x => lvAll() || picksLv.has(x.level)).map(x => { const aid = "a~" + p.id + "~" + x.code, leg = x.code && canAdd(p) ? legOf(aid) : null, on = own.includes(aid);
+  return `<span class="favline likely"><span class="col" style="gap:2px;min-width:0"><b>${esc(x.label)}</b><span class="soft sm">${x.note}, not recommended${x.price != null ? ". Price " + Math.round(x.price) : ""}</span></span><span class="row" style="gap:10px;margin-left:auto"><span class="num sm">${Math.round(x.chance)}%</span>${chip(x.level)}${leg ? `<button class="add" data-own="${aid}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span></span>`; }).join("");
 function reasonNote(p){
   // A pick outside the first divisions: it is there because it cleared a higher bar.
   if (p.outside && !p.result && p.kind !== "reason" && p.kind !== "daily") return `<span class="rnote"><b>An exception.</b> We pick league games in a country's first division as a rule. A cup game or a second-division game goes up only when our chance beats the price by ${Math.round(p.outside) || 3} points or more, and this one does.</span>`;
@@ -844,9 +860,9 @@ function fixture(p){
   const fold = `<span class="foldbar">${has ? `<button class="more whybtn" data-why="${p.id}" aria-expanded="${isOpen}">${p.nobet ? "Why no bet" : "Why this bet"}</button>` : "<span></span>"}<a class="go" href="#pick-${p.id}">Full analysis</a></span>${has && isOpen ? `${notes}${why}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on this game, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}` : ""}`;
   return `<div class="fix${p.nobet ? " pass" : ""}" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${kt(p)}</span>
-<span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " : "Leaned ") + p.pick : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${kt(p)}</span></span><span class="teams">${game}</span></span>
-<span class="col" style="gap:4px">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side"><span class="row wrap" style="gap:6px">${chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${likelyRow(p)}${fold}</div>`;
+<span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " + p.pick : isPass(p) ? "No recommended bet" : "Leaned " + p.pick) : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${kt(p)}</span></span><span class="teams">${game}</span></span>
+<span class="col" style="gap:4px">${isPass(p) ? "" : gauge(p.chance, p.noprice ? null : p.price) + gkey(p.chance, p.noprice ? null : p.price)}</span>
+<span class="side"><span class="row wrap" style="gap:6px">${isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${passRows(p)}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -885,7 +901,7 @@ function viewPicks(){
   const bigPassed = (past ? [] : passedOn(day).filter(p => !earlyLean(p)).map(passedCard).filter(p => p && !overdue(p))).concat(leans).filter(topOk);
   const over = past ? [] : dayDone(mine, day), overWon = over.filter(p => p.result === "Won").length, due = past ? [] : mine.filter(p => !p.result && !p.pulled && overdue(p));
   const dueSays = due.length ? (due.length > 1 ? due.length + " results are" : "1 result is") + " still to come" : "";
-  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), placed = all.filter(whereOk), recN = placed.filter(starred).length, offN = all.length - placed.length, base = picksTab === "rec" ? placed.filter(starred) : placed, lvN = k => base.filter(p => p.level === k).length, showing = lvAll() ? base : base.filter(p => picksLv.has(p.level));   // a game we passed on counts under the level its card shows, so the numbers match what is on the page
+  const all = (past ? mine : mine.filter(p => !p.result && !overdue(p))).map(p => pulledCard(p) || p).concat(bigPassed), placed = all.filter(whereOk), recN = placed.filter(starred).length, offN = all.length - placed.length, base = picksTab === "rec" ? placed.filter(starred) : placed, lvN = k => base.reduce((n, p) => n + cardLevels(p).filter(l => l === k).length, 0), showing = lvAll() ? base : base.filter(p => cardLevels(p).some(l => picksLv.has(l)));   // a game we passed on counts under the level its card shows, so the numbers match what is on the page
   // What the day's list is made of, in the words the cards use. The five parts add up to the list.
   const kN = {nobet: placed.filter(p => p.nobet).length, early: placed.filter(p => !p.nobet && p.noprice).length, day: placed.filter(p => !p.nobet && !p.noprice && p.kind === "daily").length};
   kN.high = placed.length - recN - kN.nobet - kN.early - kN.day;
@@ -896,7 +912,7 @@ function viewPicks(){
   const inPlay = past || day !== TODAY ? [] : placed.filter(p => !p.nobet && started(p));
   const ops = past || day !== TODAY ? [] : openings(), liveTab = picksTab === "live" && !past && day === TODAY;
   // What the Filter button says while it is closed: how many choices differ from the usual, and which.
-  const fParts = [liveTab ? "Live now" : picksTab === "rec" ? "Recommended" : "", (TOPS.find(x => x[0] === picksTop && x[0]) || [])[1] || "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), sortOn().join() === "ours" ? "" : sortOn().map(k => (SORTS.find(x => x[0] === k) || [])[1] || "").filter(Boolean).join(" then ")].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
+  const fParts = [liveTab ? "Live now" : picksTab === "rec" ? "Recommended" : "", (TOPS.find(x => x[0] === picksTop && x[0]) || [])[1] || "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), sortOn().join() === "league" ? "" : sortOn().map(k => (SORTS.find(x => x[0] === k) || [])[1] || "").filter(Boolean).join(" then ")].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || tierOf(a) - tierOf(b) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (starred(b) ? 1 : 0) - (starred(a) ? 1 : 0) || (a.nobet ? 1 : 0) - (b.nobet ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
   if (liveTab) body = (ownerKey() ? callsPanel() : "") + (inPlay.length || ops.length ? ops.map(openingCard).join("") + inPlay.slice().sort((a, b) => koAt(a) - koAt(b)).map(fixture).join("") : `<div class="panel" style="align-items:flex-start"><h2 class="h2">No game is in play</h2><p class="soft">From kick-off, each of today's picks shows here with the live score.</p></div>`);
   else if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets a preview first, a few games at a time. The full research runs from midday the day before."}</p>`}</div>`;
@@ -907,13 +923,15 @@ function viewPicks(){
   else if (!showing.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">Nothing recommended yet</h2><p class="soft">No game on this day has a price we would call fair or better so far.</p></div>`;
   else {
     const gap = p => (p.chance || 0) - (p.price || 0), last = p => (p.nobet ? 1 : 0) + (started(p) ? 2 : 0);
-    const by = {ours: order, ko: (a, b) => koAt(a) - koAt(b) || order(a, b), likely: (a, b) => last(a) - last(b) || b.chance - a.chance || order(a, b), value: (a, b) => last(a) - last(b) || gap(b) - gap(a) || b.chance - a.chance};
+    const by = {league: (a, b) => byLeague(a, b) || koAt(a) - koAt(b) || order(a, b), ours: order, ko: (a, b) => koAt(a) - koAt(b) || order(a, b), likely: (a, b) => last(a) - last(b) || b.chance - a.chance || order(a, b), value: (a, b) => last(a) - last(b) || gap(b) - gap(a) || b.chance - a.chance};
     // One choice sorts as it always has. Several are applied in the order they were pressed, each settling the ties of the one before.
-    const part = {ours: (a, b) => (isBig(a) ? 0 : 1) - (isBig(b) ? 0 : 1), ko: (a, b) => koAt(a) - koAt(b), likely: (a, b) => (b.chance || 0) - (a.chance || 0), value: (a, b) => gap(b) - gap(a)}, ks = sortOn();
-    const many = (a, b) => { if (ks[0] !== "ko") { const d = last(a) - last(b); if (d) return d; } for (const k of ks) { const d = part[k](a, b); if (d) return d; } return order(a, b); };
+    const part = {league: byLeague, ours: (a, b) => (isBig(a) ? 0 : 1) - (isBig(b) ? 0 : 1), ko: (a, b) => koAt(a) - koAt(b), likely: (a, b) => (b.chance || 0) - (a.chance || 0), value: (a, b) => gap(b) - gap(a)}, ks = sortOn();
+    const many = (a, b) => { if (ks[0] !== "ko" && ks[0] !== "league") { const d = last(a) - last(b); if (d) return d; } for (const k of ks) { const d = part[k](a, b); if (d) return d; } return order(a, b); };
     const list = showing.slice().sort(ks.length === 1 ? (by[ks[0]] || order) : many);
     // By kick-off the list is cut into its kick-off times, so a busy evening reads as a timetable.
-    body = ks[0] === "ko" ? list.map((p, n) => (n && kt(list[n - 1]) === kt(p) ? "" : `<div class="kogrp"><b class="num">${kt(p)}</b><span class="soft sm">${list.filter(x => kt(x) === kt(p)).length === 1 ? "1 game" : list.filter(x => kt(x) === kt(p)).length + " games"}</span></div>`) + fixture(p)).join("") : list.map(fixture).join("");
+    body = ks[0] === "ko" ? list.map((p, n) => (n && kt(list[n - 1]) === kt(p) ? "" : `<div class="kogrp"><b class="num">${kt(p)}</b><span class="soft sm">${list.filter(x => kt(x) === kt(p)).length === 1 ? "1 game" : list.filter(x => kt(x) === kt(p)).length + " games"}</span></div>`) + fixture(p)).join("")
+      : ks[0] === "league" ? list.map((p, n) => (n && list[n - 1].league === p.league ? "" : (([name, country], k) => `<div class="kogrp lggrp"><b>${esc(name)}</b><span class="soft sm">${country ? esc(country) + ", " : ""}${k === 1 ? "1 game" : k + " games"}</span></div>`)(lgParts(p.league), list.filter(x => x.league === p.league).length)) + fixture(p)).join("")
+      : list.map(fixture).join("");
   }
   return `${kindTabs("singles")}
 <div class="row between wrap" style="align-items:flex-end;gap:16px">
@@ -927,7 +945,7 @@ ${filtOpen ? `<div class="panel filtp">
 <div class="frow"><span></span><span class="soft sm">★ Recommended is a pick at a fair price or better, for your usual stake. ${restSays.length ? "All games adds " + (restSays.length > 1 ? restSays.slice(0, -1).join(", ") + " and " + restSays[restSays.length - 1] : restSays[0]) + "." : "Today every game listed is recommended."}</span></div>
 <div class="frow"><span class="soft sm">Games</span><div class="seg" role="group" aria-label="Which games to show">${TOPS.map(([k, name]) => `<button class="day" data-top="${k}" aria-pressed="${picksTop === k}">${name}</button>`).join("")}</div></div>
 <div class="frow"><span class="soft sm">Risk</span><div class="lvbar" role="group" aria-label="Risk levels to show">${LEVELS.map(([k, name]) => `<button class="lv ${k}" data-lv="${k}" aria-pressed="${picksLv.has(k)}"><i></i>${name}<span class="num">${lvN(k)}</span></button>`).join("")}</div></div>
-<div class="frow"><span class="soft sm">Sort by</span><div class="seg" role="group" aria-label="Sort the list by">${SORTS.map(([k, t]) => { const n = picksSort.indexOf(k), on = n >= 0 || (!picksSort.length && k === "ours"); return `<button class="day" data-sortk="${k}" aria-pressed="${on}">${picksSort.length > 1 && n >= 0 ? `<span class="num soft" style="margin-right:5px">${n + 1}</span>` : ""}${t}</button>`; }).join("")}</div></div></div>` : ""}` : ""}
+<div class="frow"><span class="soft sm">Sort by</span><div class="seg" role="group" aria-label="Sort the list by">${SORTS.map(([k, t]) => { const n = picksSort.indexOf(k), on = n >= 0 || (!picksSort.length && k === "league"); return `<button class="day" data-sortk="${k}" aria-pressed="${on}">${picksSort.length > 1 && n >= 0 ? `<span class="num soft" style="margin-right:5px">${n + 1}</span>` : ""}${t}</button>`; }).join("")}</div></div></div>` : ""}` : ""}
 <div class="list">${body}</div>
 ${over.length || due.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Finished ${day === TODAY ? "today" : "that day"}: ${overWon} won, ${over.length - overWon} lost${due.length ? ", " + due.length + (due.length > 1 ? " results" : " result") + " due" : ""}</h2><a class="go" href="#record">Full record</a></div><div class="panel" style="gap:0">${over.slice().sort((a, b) => (a.result === "Won" ? 0 : 1) - (b.result === "Won" ? 0 : 1) || levelRank(a.level) - levelRank(b.level)).concat(due).map(doneLine).join("")}</div>${due.length ? `<span class="soft sm">A result is marked once the game is fully over. A cup game that goes to extra time or penalties takes longer, but the bet is still settled on the score after 90 minutes.</span>` : ""}</div>` : ""}
 ${past ? "" : slip()}
@@ -1916,7 +1934,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 97</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 98</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -2030,7 +2048,7 @@ function render(){
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
     tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
-    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 97, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
+    v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 98, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
