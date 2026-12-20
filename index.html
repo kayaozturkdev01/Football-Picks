@@ -461,7 +461,7 @@ async function loadRemote(quiet){
         plain: r.plain, why: r.why, risk: r.risk, fans: r.fans, result: r.result, score: r.score, status: raw.status, error: r.error, updated: raw.updated_at, fixture: raw.fixture_id};
       const o = Object.assign({}, EMBED[m.id] || {}); delete o._m;
       Object.keys(m).forEach(k => { if (m[k] != null) o[k] = m[k]; });
-      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","cagey","daily","hard"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
+      const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","kept","cagey","daily","hard"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (Array.isArray(ex.win) && ex.win.length >= 2 && (ex.win[0] === "H" || ex.win[0] === "A")) o.win = ex.win; // the favourite to win, a recommended bet of its own: [side, price, our chance]
       if (Array.isArray(ex.win2) && ex.win2.length >= 2 && (ex.win2[0] === "H" || ex.win2[0] === "A")) o.win2 = ex.win2;
       // THE RESEARCH'S OWN CALL, where it was a side to win and differs from the bet the rule chose: on trial, with a count of its own.
@@ -908,6 +908,16 @@ const otherRow = p => { if (p.nobet || p.pulled || p.result || p.noprice || !p.p
   const w2 = favOf(p, 2), shown = [1, 3].map(by => favOf(p, by)).filter(Boolean).map(w => w[0]).concat(w2 ? [w2[0] + "2"] : []);
   const x = alts(p).map(y => Object.assign({}, y, {price: y.price != null ? y.price : obPrice(p, y.code)})).filter(y => !y.ours && y.code !== "D" && !shown.includes(y.code) && y.chance >= 55 && (y.price != null ? y.price : y.chance) <= 88)[0];
   return x ? quietBox(p, Object.assign(x, {note: "also likely", one: true})) : ""; };
+// A PICK THAT IS UP STAYS UP (20 Dec 2026, the owner: "it makes no sense to take off bets after we have put them on; make a note that the
+// price has moved"). When a game that shows a pick is looked at again, the pick stays. This note says what has changed since it went up:
+// the price, and whether a fresh look today would still make the same bet. Texts from the data arrive already made safe.
+function keptNote(p){
+  const k = p.kept; if (!k || p.result || p.nobet) return "";
+  const was = +k.p, d = was > 0 && p.price > 0 ? Math.round(p.price - was) : 0, fresh = k.now === "no bet" ? "On today's numbers we would not add this bet. " : k.now ? `On today's numbers we would take ${k.now} instead. ` : "";
+  if (!d && !fresh) return "";
+  const moved = d ? `Its price was ${Math.round(was)}% when we first showed this pick and is ${Math.round(p.price)}% now (${d > 0 ? "+" : "−"}${Math.abs(d)}). ` : "";
+  return `<span class="rnote"><b>${fresh ? "A fresh look differs." : d > 0 ? "The price has gone up." : "The price has come down."}</b> ${moved}${fresh}A pick we have shown always stands and always counts.</span>`;
+}
 function reasonNote(p){
   // A pick outside the first divisions: it is there because it cleared a higher bar.
   if (p.kind === "form" && !p.result && !p.nobet) return `<span class="rnote"><b>A home side in form.</b> We back it to win on its run of results, not because the price is wrong. These picks have their own line on the Record.</span>`;
@@ -944,7 +954,7 @@ function fixture(p){
   const [h, a] = teams(p), game = p.side === "H" && a ? `<b>${h}</b> v ${a}` : p.side === "A" && a ? `${h} v <b>${a}</b>` : p.match, why = proof(p);
   // A game we have no bet on can still be played: say plainly which bet the research leaned to, with its numbers, and that it is not a recommendation.
   const playNote = p.nobet && !p.pulled && !p.result && !p.noprice && p.chance != null && p.price != null ? `<span class="rnote"><b>Where we leaned: ${esc(p.pick)}.</b> Our chance is ${Math.round(p.chance)} in 100 at a price of ${cents(p.price)}. The full analysis is one tap away. It is not on our list because: ${esc(String(p.nobet || "the price leaves no edge"))}.</span>` : "";
-  const notes = reasonNote(p) + playNote + (p.early && !p.result ? earlyNote(p) : "") + placeNote(p), isOpen = openWhy.has(p.id), has = !!(why || also.length || notes);
+  const notes = reasonNote(p) + keptNote(p) + playNote + (p.early && !p.result ? earlyNote(p) : "") + placeNote(p), isOpen = openWhy.has(p.id), has = !!(why || also.length || notes);
   const fold = `<span class="foldbar">${has ? `<button class="more whybtn" data-why="${p.id}" aria-expanded="${isOpen}">${p.nobet ? "Why no bet" : "Why this bet"}</button>` : "<span></span>"}<a class="go" href="#pick-${p.id}">Full analysis</a></span>${has && isOpen ? `${notes}${why}${also.length ? `<span class="alsos"><span class="xs soft" style="flex-basis:100%">Other bets on this game, with our chance of each. Tap one to add it instead.</span>${also.map(a => { const id = "a~" + p.id + "~" + a.code, sel = own.includes(id); return `<button class="add" data-own="${id}" aria-pressed="${sel}">${sel ? "✓" : "+"} ${a.label}${a.code[0] === "O" ? " in total" : ""} (${Math.round(a.chance)}%)</button>`; }).join("")}<a class="go" href="#pick-${p.id}" data-wanttab="bets">All other bets</a></span>` : ""}` : ""}`;
   return `<div class="fix${p.nobet ? " pass" : ""}${passMain(p) ? " has" : ""}" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${ktNow(p)}</span>
@@ -1675,6 +1685,7 @@ ${line("Cagey games", "A game likely to be closed and settled late by one goal. 
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more, or it is a home side in form. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
 ${line("Line-up question mark", "Shown before the team sheet is out, when a side has a game close either side of this one and we did not find what its manager plans, or when it is expected to rest players. Its eleven may not be the one we predicted.")}
+${line("A pick that is up stays up", "Once we have shown a pick we do not take it down. If the price moves, or a later look at the game would choose differently, the card says so, and the pick still counts in our record.")}
 ${line("Doubts to start", "When two or more players are rated 50% or less to start, we do not pick over 2.5 goals or higher on that game. Over 1.5 can still be the pick.")}
 ${line("Predicted line-up", "On the full analysis of a game, before the team sheet is out: our chance that each player we expect in the eleven starts. Players under 80% are named. The numbers are new and do not change a pick yet.")}
 ${line("Team news update", "About three hours before kick-off we check the team news once more on every game with a pick, and the card shows what changed. A pick always stands and always counts.")}
@@ -2047,7 +2058,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 113</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 114</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
