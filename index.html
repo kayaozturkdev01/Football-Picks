@@ -788,7 +788,7 @@ function proof(p){
   return `<span class="why">${lead ? `<span class="lead">${lead}</span>` : ""}${f.length ? `<span class="takes">${f.map(x => `<span class="take" data-k="${["good", "warn", "bad"].includes(x.take[0]) ? x.take[0] : "warn"}"><i></i><span><b>${x.t}</b> ${x.take[1]}</span></span>`).join("")}</span>` : ""}</span>`;
 }
 // An early look is the full research run days ahead, before team news is out. It is replaced by a fresh run once the game is near.
-const earlyNote = p => `<span class="earlynote"><b>Preview.</b> ${p && p.noprice ? "No bookmaker price is out yet, so this is the way the research leans, not a bet. " : ""}Researched days ahead, before team news and line-ups. It may change. The full research replaces it the day before the game, and then it can be added.</span>`;
+const earlyNote = p => `<span class="earlynote"><b>Preview.</b> ${p && p.noprice ? "No bookmaker price is out yet, so this is the way the research leans, not a bet. " : ""}Researched days ahead, before team news and line-ups. The pick stays up. The full research the day before the game adds what it finds, and then the pick can be added.</span>`;
 // Which cards have their reasons open, how the list is ordered and whether the slip is open: kept across the page redrawing itself.
 const openWhy = new Set(); let slipOpen = false;
 // The sort is a set of choices, like the risk levels: press one or several. The list is sorted by the first one pressed, and each next one settles
@@ -1685,7 +1685,7 @@ ${line("Cagey games", "A game likely to be closed and settled late by one goal. 
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more, or it is a home side in form. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
 ${line("Line-up question mark", "Shown before the team sheet is out, when a side has a game close either side of this one and we did not find what its manager plans, or when it is expected to rest players. Its eleven may not be the one we predicted.")}
-${line("A pick that is up stays up", "Once we have shown a pick we do not take it down. If the price moves, or a later look at the game would choose differently, the card says so, and the pick still counts in our record.")}
+${line("A pick that is up stays up", "Once we have shown a pick we do not take it down, and that goes for a preview's pick as well. If the price moves, or a later look at the game would choose differently, the card says so, and the pick still counts in our record.")}
 ${line("Doubts to start", "When two or more players are rated 50% or less to start, we do not pick over 2.5 goals or higher on that game. Over 1.5 can still be the pick.")}
 ${line("Predicted line-up", "On the full analysis of a game, before the team sheet is out: our chance that each player we expect in the eleven starts. Players under 80% are named. The numbers are new and do not change a pick yet.")}
 ${line("Team news update", "About three hours before kick-off we check the team news once more on every game with a pick, and the card shows what changed. A pick always stands and always counts.")}
@@ -2058,7 +2058,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 114</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 115</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
