@@ -1959,6 +1959,14 @@ async function loadReplay(){
 const ENGINE_FROM = "2026-12-19";
 // The kind of competition a game is in. League games, European nights and cup ties play differently, so each kind is counted on its own.
 const compKind = lg => { const l = String(lg || ""); return /champions league|europa|conference league/i.test(l) ? "eu" : /cup|copa|coupe|coppa|pokal|ta[çc]a|beker|kupa/i.test(l) ? "cup" : /championship|la ?liga ?2|segunda|serie b|2\. ?bundesliga|ligue 2|eerste|league (one|two)|^1\. lig\b/i.test(l) ? "second" : "top"; };
+// GAMES STOPPED FOR MISSING RESULTS, for the owner only: every game of yesterday, today and the days ahead that got no bet because a side's
+// recent results could not be found. A problem with the data cannot hide: it shows here.
+function blockedPanel(){
+  const l = DATA.picks.filter(p => noData(p) && p.day >= daysBack(1)).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : String(a.ko || "").localeCompare(String(b.ko || "")));
+  return `<div class="panel" id="blockedpanel"><h2 class="h2">No bet: a side's results could not be found</h2>
+<span class="soft sm">${l.length ? l.length + (l.length === 1 ? " game" : " games") + " from yesterday on. The data is checked and loaded again four times a day, and a game is scored again once its results are found." : "None from yesterday on. Every researched game had recent results for both sides."}</span>
+${l.length ? `<ul class="soft sm" style="margin:0;padding-left:18px">${l.map(p => `<li>${esc(toDate(p.day).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"}))} · ${p.match}${p.league ? " · " + p.league : ""}</li>`).join("")}</ul>` : ""}</div>`;
+}
 function livePanel(){
   const picks = DATA.picks.map(p => p.shown ? Object.assign({}, p, p.shown) : p).filter(p => p.day >= ENGINE_FROM && p.day <= TODAY && p.result && counted(p)), main = picks.filter(p => p.kind !== "daily"), day = picks.filter(p => p.kind === "daily");
   const favs = favRaw().filter(x => x.day >= ENGINE_FROM && !x.replayed && (x.day < ONE_FROM || x.oneShown)), all = main.concat(favs), open = DATA.picks.filter(p => p.day >= ENGINE_FROM && !p.result && counted(p) && !p.early).length;
@@ -1993,7 +2001,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 107</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 108</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -2009,6 +2017,7 @@ ${ow.gmsg ? `<span class="tag bad" style="align-self:flex-start;white-space:norm
 <div class="row wrap" style="gap:10px"><button class="btn main" data-ow="runmanual" ${ow.busy ? "disabled" : ""}>Run the research for ${dayLabel(ow.date).toLowerCase() === "today" ? "today" : dayLabel(ow.date)}</button>${ow.fmsg ? `<span class="tag bad">${ow.fmsg}</span>` : ""}</div></div>
 ${learnPanels()}
 ${livePanel()}
+${blockedPanel()}
 ${replayPanel()}
 ${obPanel()}
 ${pxPanel()}
