@@ -446,11 +446,11 @@ const tidy = v => typeof v === "string" ? scrub(v) : Array.isArray(v) ? v.map(ti
 async function loadRemote(quiet){
   try {
     const h = {apikey: SB.key, Authorization: "Bearer " + SB.key};
-    const [rp, rc, rf] = await Promise.all([fetch(SB.url + "/rest/v1/picks_public?select=*&order=day.desc,sort.asc", {headers: h}), fetch(SB.url + "/rest/v1/combos?select=*&order=id.asc", {headers: h}), fetch(SB.url + "/rest/v1/fixtures?select=id,day,kickoff,match,league,state,listed:prices->>slug,none:prices->>none,ks:kalshi&day=gte." + TODAY + "&order=day.asc,kickoff.asc", {headers: h}).catch(() => null)]);
+    const [rp, rc, rf] = await Promise.all([fetch(SB.url + "/rest/v1/picks_public?select=*&order=day.desc,sort.asc", {headers: h}), fetch(SB.url + "/rest/v1/combos?select=*&order=id.asc", {headers: h}), fetch(SB.url + "/rest/v1/fixtures?select=id,day,kickoff,match,league,state,tn,listed:prices->>slug,none:prices->>none,ks:kalshi&day=gte." + TODAY + "&order=day.asc,kickoff.asc", {headers: h}).catch(() => null)]);
     if (rf && rf.ok) { const f = await rf.json(); if (Array.isArray(f)) { const all = deepEsc(f);
       // Only games that are listed where bets are placed are shown as coming up. A game known not to be listed is remembered, so its automatic pick is not shown either.
       unlisted = new Set(all.filter(x => !x.listed && x.none === "true").map(x => x.id));
-      KS = {}; all.forEach(x => { if (x.ks) KS[x.id] = x.ks; });
+      KS = {}; all.forEach(x => { if (x.ks) KS[x.id] = x.ks; if (x.tn) TN[x.id] = x.tn; });
       coming = all.filter(x => x.listed && !/play-?offs?|\b(u1\d|u2[0-3]|women|youth|reserve)/i.test(x.league || "")).map(x => ({...x, league: lname(x.league)})); } }
     if (!rp.ok) { failed(); return; }
     const rows = await rp.json(); if (!Array.isArray(rows) || !rows.length) return;
@@ -697,6 +697,26 @@ function xiNote(p, full){
   const short = who ? (who.news ? who.news.length + " player" + (who.news.length === 1 ? "" : "s") + " we expected to start" : who.miss + " of their usual eleven") : "";
   return full ? `<div class="panel" style="gap:6px;align-items:flex-start">${tag}<span class="soft">${text}${p.pulled ? " We picked them to win before the line-ups were known. With four or more of the usual eleven left out, the reason for the pick no longer stands, so it is not counted in our record. It still has its own line there, so you can see how withdrawn picks go." : warn ? ` The actual eleven does not match the one we predicted: ${who.name} are without ${short}. We would not place this bet now. The pick stands and still counts in our record.` : less ? ` The actual eleven differs from the one we predicted: ${who.name} are without ${short}. That makes this bet less likely than our number says. The pick stands and still counts in our record.` : both ? " Both sides have left out regulars, so the gap between them is much as it was. The pick stands." : known ? " The absences were already expected when we made the pick, so they are in our chance and in the price. The pick stands." : ""}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center">${tag}<span class="xs soft">${text}</span></span>`;
 }
+// LINE-UPS BEFORE THE TEAM SHEET (20 Dec 2026, the owner: the predicted line-ups and team news matter most; no pick is ever taken back).
+// Two plain notes from our own research, shown until kick-off or until the confirmed line-ups are out. The question mark: a side has a game
+// close either side of this one and we did not find what its manager plans, or it is expected to rest players. The second look, about
+// three hours before kick-off: what has changed since we made the pick. Both are information only. The texts arrive already made safe.
+function tnNote(p, full){
+  const t = p.fixture && !p.result ? TN[p.fixture] : null; if (!t || started(p) || (XI[p.fixture] && XI[p.fixture].ok)) return "";
+  const [home, away] = teams(p), nm = {H: home, A: away}, r = t.rot || {}, l = t.late && t.late.ok ? t.late : null, q = [];
+  const busy = o => (o.last != null && o.last <= 3) || (o.next != null && o.next <= 4);
+  const when = o => [o.last != null && o.last <= 3 ? `played ${o.last} day${o.last === 1 ? "" : "s"} ago` : "", o.next != null && o.next <= 4 ? `play again in ${o.next} day${o.next === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+  ["H", "A"].forEach(k => { const o = r[k] || {}, pl = l && l[k] && l[k].plan && l[k].plan !== "unknown" ? l[k].plan : o.plan;
+    if (pl === "rot") q.push(`${nm[k]} are expected to rest players` + (busy(o) ? `: they ${when(o)}` : "") + ".");
+    else if (pl !== "full" && r[k] && busy(o)) q.push(`${nm[k]} ${when(o)}, and we did not find what their manager plans.`); });
+  const ch = l ? ["H", "A"].filter(k => l[k] && Array.isArray(l[k].ch) && l[k].ch.length) : [], big = l ? Math.max(...["H", "A"].map(k => (l[k] && +l[k].n) || 0)) : 0;
+  const one = (tag, cls, text) => full ? `<div class="panel" style="gap:6px;align-items:flex-start"><span class="tag ${cls}" style="white-space:normal">${tag}</span><span class="soft">${text}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center"><span class="tag ${cls}" style="white-space:normal">${tag}</span><span class="xs soft">${text}</span></span>`;
+  let out = "";
+  if (q.length) out += one("Line-up question mark", "warn", q.join(" ") + (full ? " Their eleven may not be the one we predicted." + (p.nobet ? "" : " The pick stands and still counts in our record.") : ""));
+  if (l) out += ch.length ? one(big >= 2 ? "Team news has changed" : "Team news update", big >= 2 ? "warn" : "plain", "Checked about three hours before kick-off. " + ch.map(k => `${nm[k]}: ${l[k].ch.join("; ")}.`).join(" ") + (full && !p.nobet ? " The pick stands and still counts in our record." : ""))
+    : full ? one("Team news checked", "plain", "Checked about three hours before kick-off: nothing new since we made the pick.") : "";
+  return out;
+}
 // WHY THIS BET, for each of the other bets on a game. For everyone: our number against the price, and how often this very bet came in
 // over each side's recent games (from the real results the research was given). On the owner's device the breakdown behind the card is
 // added: it is read from the private store on the first tap and is never part of the public data.
@@ -924,7 +944,7 @@ function fixture(p){
 <span class="num soft" data-wide="1">${ktNow(p)}</span>
 <span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " + p.pick : isPass(p) ? (passMain(p) ? esc(passMain(p).label) : "No recommended bet") : "Leaned " + p.pick) : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${ktNow(p)}</span></span><span class="teams">${game}</span></span>
 <span class="col" style="gap:4px">${passMain(p) ? gauge(passMain(p).chance, passMain(p).price) + gkey(passMain(p).chance, passMain(p).price) : isPass(p) ? "" : gauge(p.chance, p.noprice ? null : p.price) + gkey(p.chance, p.noprice ? null : p.price)}</span>
-<span class="side"><span class="row wrap" style="gap:6px">${passMain(p) ? chip(passMain(p).level) : isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${passMain(p) ? (m => m.fav ? `<span class="tag good">${m.fav === 2 ? "Favourite by two" : m.fav === 3 ? "Has to win" : "Favourite to win"}</span>` : `<span class="tag plain">${m.price != null ? "Not recommended: no edge in its price" : "Not recommended: its price is not checked"}</span>`)(passMain(p)) + liveTag(p) : status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${passMain(p) ? passAdd(p) : mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${xiNote(p)}${favLine(p)}${passRows(p)}${aiRow(p) || otherRow(p)}${fold}</div>`;
+<span class="side"><span class="row wrap" style="gap:6px">${passMain(p) ? chip(passMain(p).level) : isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${passMain(p) ? (m => m.fav ? `<span class="tag good">${m.fav === 2 ? "Favourite by two" : m.fav === 3 ? "Has to win" : "Favourite to win"}</span>` : `<span class="tag plain">${m.price != null ? "Not recommended: no edge in its price" : "Not recommended: its price is not checked"}</span>`)(passMain(p)) + liveTag(p) : status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${passMain(p) ? passAdd(p) : mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${tnNote(p)}${xiNote(p)}${favLine(p)}${passRows(p)}${aiRow(p) || otherRow(p)}${fold}</div>`;
 }
 function comingUp(d, picked){
   const same = (a, b) => a.replace(/[^a-z]/gi, "").toLowerCase() === b.replace(/[^a-z]/gi, "").toLowerCase();
@@ -1049,7 +1069,7 @@ ${p.nobet ? `<span class="soft">This is the way the engine leaned. It is not a b
 ${p.early && !p.result ? `<div class="panel earlybox" style="gap:4px"><span class="sm" style="font-weight:700">Preview</span><span class="soft">This game was researched days ahead, from what is known so far. Team news, press conferences and line-ups are not out yet, so the pick may change. The full research replaces it the day before the game.</span></div>` : ""}
 ${!p.early && p.was && p.was.pick ? `<div class="panel" style="gap:4px"><span class="sm" style="font-weight:700">Since the first look</span><span class="soft">${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "The full research kept the pick" : "The first look said " + esc(p.was.pick)}${p.was.chance != null ? " (" + Math.round(p.was.chance) + "%)" : ""}${String(p.was.pick).toLowerCase() === String(p.rawPick || "").toLowerCase() ? "." : ". The full research changed it."}</span></div>` : ""}
 ${ownerKey() && p.fixture ? deepBox(p) : ""}
-${xiNote(p, true)}
+${tnNote(p, true)}${xiNote(p, true)}
 ${happened(p)}
 ${lead}
 <div class="panel">${gauge(p.chance, p.noprice ? null : p.price)}${gkey(p.chance, p.noprice ? null : p.price)}
@@ -1076,7 +1096,7 @@ const koAt = p => { const t = Date.parse(p.day + "T" + (/^\d\d:\d\d$/.test(p.ko 
 const started = p => !p.result && koAt(p) <= Date.now(), overdue = p => koAt(p) + 135 * 60000 < Date.now();
 // ---------- live tracker ----------
 // The engine writes the score, minute and red cards of games in play into the games store about once a minute. My bets reads them here.
-let LIVE = {}, PRESS = {}, XI = {}, liveT = null, offers = {};
+let LIVE = {}, PRESS = {}, XI = {}, TN = {}, liveT = null, offers = {};
 const legBase = p => p.isAlt ? byId(p.base) : p;
 const legCode = p => p.code || (p.isAlt ? String(p.id).split("~")[2] : "");
 const altWins = (code, h, a) => code === "H" ? h > a : code === "A" ? a > h : code === "D" ? h === a : code === "B" ? h > 0 && a > 0 : code[0] === "O" ? h + a > +code.slice(1) : code[0] === "U" ? h + a < +code.slice(1) : code[0] === "H" ? h - a >= +code.slice(1) : a - h >= +code.slice(1);
@@ -1092,8 +1112,8 @@ function liveIds(){
 async function loadLive(){
   const ids = liveIds(); if (!ids.length) return;
   try {
-    const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,live,press,xi&id=in.(" + ids.join(",") + ")", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
-    let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } if (x.press && JSON.stringify(PRESS[x.id]) !== JSON.stringify(x.press)) { PRESS[x.id] = x.press; changed = true; } if (x.xi && JSON.stringify(XI[x.id]) !== JSON.stringify(x.xi)) { XI[x.id] = x.xi; changed = true; } });
+    const r = await fetch(SB.url + "/rest/v1/fixtures?select=id,live,press,xi,tn&id=in.(" + ids.join(",") + ")", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
+    let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } if (x.press && JSON.stringify(PRESS[x.id]) !== JSON.stringify(x.press)) { PRESS[x.id] = x.press; changed = true; } if (x.xi && JSON.stringify(XI[x.id]) !== JSON.stringify(x.xi)) { XI[x.id] = x.xi; changed = true; } if (x.tn) { const t = deepEsc(x.tn); if (JSON.stringify(TN[x.id]) !== JSON.stringify(t)) { TN[x.id] = t; changed = true; } } });
     // Do not redraw while someone is typing a stake or an offer.
     const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
     if (changed && !typing && /^(bets|pick-|picks|combos|$)/.test(location.hash.slice(1))) render();
@@ -1648,6 +1668,8 @@ ${line("One bet per game", "Every game has one bet at most: the main pick. Where
 ${line("Cagey games", "A game likely to be closed and settled late by one goal. We do not pick a side to win or a high goals line in one. Now and then we take under 2.5 or under 3.5 goals where the numbers beat the price.")}
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more, or it is a home side in form. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
+${line("Line-up question mark", "Shown before the team sheet is out, when a side has a game close either side of this one and we did not find what its manager plans, or when it is expected to rest players. Its eleven may not be the one we predicted.")}
+${line("Team news update", "About three hours before kick-off we check the team news once more on every game with a pick, and the card shows what changed. A pick always stands and always counts.")}
 ${line("Line-up warning", "From about an hour before kick-off the confirmed elevens are read, and read again until kick-off. A pick always stands and always counts. It gets a red warning, a strong mismatch, when the side we picked to win is without three or more players we expected to start. It gets an amber note, lower likelihood, when that side is two short, or when either side is three or more short on a bet on over 2.5 goals or more. Players we already expected to be out do not count: they were in our chance and in the price.")}
 ${line("Sources", "Each finding names where it came from. Club and league sites, a manager's own words, news agencies and established outlets count in full. Fan sites, rumour pages and social posts count only when a second source confirms them.")}
 ${line("Preview", "Researched days ahead, before team news is out. It may change, and it cannot be added yet.")}</div>`)}
@@ -2017,7 +2039,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 111</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 112</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
