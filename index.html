@@ -708,13 +708,15 @@ function tnNote(p, full){
   const [home, away] = teams(p), nm = {H: home, A: away}, r = t.rot || {}, l = t.late && t.late.ok ? t.late : null, q = [];
   const busy = o => (o.last != null && o.last <= 3) || (o.next != null && o.next <= 4);
   const when = o => [o.last != null && o.last <= 3 ? `played ${o.last} day${o.last === 1 ? "" : "s"} ago` : "", o.next != null && o.next <= 4 ? `play again in ${o.next} day${o.next === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
-  ["H", "A"].forEach(k => { const o = r[k] || {}, pl = l && l[k] && l[k].plan && l[k].plan !== "unknown" ? l[k].plan : o.plan;
-    if (pl === "rot") q.push(`${nm[k]} are expected to rest players` + (busy(o) ? `: they ${when(o)}` : "") + ".");
-    else if (pl !== "full" && r[k] && busy(o)) q.push(`${nm[k]} ${when(o)}, and we did not find what their manager plans.`); });
+  // What the research found, in its own words, on the full page only (22 Dec 2026, the owner: the note read badly and said nothing of what was found).
+  const say = w => { w = String(w || "").trim().replace(/[.\s]+$/, ""); return full && w && !/^(plan |nothing |none|not |no (word|news|plan|information))/i.test(w) ? " What we found: " + w.charAt(0).toUpperCase() + w.slice(1) + "." : ""; };
+  ["H", "A"].forEach(k => { const o = r[k] || {}, lk = l && l[k], pl = lk && lk.plan && lk.plan !== "unknown" ? lk.plan : o.plan, why = say((lk && lk.why) || o.why);
+    if (pl === "rot") q.push(`${nm[k]} are expected to rest players.` + (busy(o) ? ` They ${when(o)}.` : "") + why);
+    else if (pl !== "full" && r[k] && busy(o)) q.push(`${nm[k]} ${when(o)}. It is not clear whether their manager will rest players.` + why); });
   const ch = l ? ["H", "A"].filter(k => l[k] && Array.isArray(l[k].ch) && l[k].ch.length) : [], big = l ? Math.max(...["H", "A"].map(k => (l[k] && +l[k].n) || 0)) : 0;
   const one = (tag, cls, text) => full ? `<div class="panel" style="gap:6px;align-items:flex-start"><span class="tag ${cls}" style="white-space:normal">${tag}</span><span class="soft">${text}</span></div>` : `<span class="alsos" style="gap:6px 10px;align-items:center"><span class="tag ${cls}" style="white-space:normal">${tag}</span><span class="xs soft">${text}</span></span>`;
   let out = "";
-  if (q.length) out += one("Line-up question mark", "warn", q.join(" ") + (full ? " Their eleven may not be the one we predicted." + (p.nobet ? "" : " The pick stands and still counts in our record.") : ""));
+  if (q.length) out += one("Line-up not certain", "warn", q.join(" ") + (full ? " The team they pick may differ from the one we predicted." + (p.nobet ? "" : " The pick stands and still counts in our record.") : ""));
   // Our chance that each player of the predicted eleven starts (the line-ups research, 20 Dec 2026). Shown on the full page only, and only
   // the players under 80 are named. It changes no pick: the numbers are checked against the real team sheets first.
   if (full && t.start) { const st = k => { const xi = (t.xi && t.xi[k]) || [], all = Array.isArray(t.start[k]) ? t.start[k] : [], el = (xi.length >= 9 ? all.filter(x => xi.includes(x[0])) : all.slice(0, 11)), low = el.filter(x => +x[1] < 80).sort((a, b) => a[1] - b[1]);
@@ -1701,7 +1703,7 @@ ${line("One bet per game", "Every game has one bet at most: the main pick. Where
 ${line("Cagey games", "A game likely to be closed and settled late by one goal. We do not pick a side to win or a high goals line in one. Now and then we take under 2.5 or under 3.5 goals where the numbers beat the price.")}
 ${line("In play", "On today's picks. An opening shows while a game is played, when a side with a real reason to win is level or a goal down. We give the price it is worth buying under. We do not show a live price, because it moves in seconds.")}
 ${line("What we do not pick", "A side to win unless the market itself makes it a strong favourite, 70% or more, or it is a home side in form. Anything we give less than a 55% chance, unless it is a long shot with a reason. Games likely to be closed and settled late by one goal, and early cup ties between sides from different divisions. Our own record is why: sides to win under 70% and long shots lost us money, the goals picks did not.")}
-${line("Line-up question mark", "Shown before the team sheet is out, when a side has a game close either side of this one and we did not find what its manager plans, or when it is expected to rest players. Its eleven may not be the one we predicted.")}
+${line("Line-up not certain", "Shown before the team sheet is out, when a side has another game close to this one and it is not clear whether its manager will rest players, or when it is expected to rest them. The team it picks may differ from the one we predicted.")}
 ${line("A pick that is up stays up", "Once we have shown a pick we do not take it down, and that goes for a preview's pick as well. If the price moves, or a later look at the game would choose differently, the card says so, and the pick still counts in our record.")}
 ${line("Doubts to start", "When two or more players are rated 50% or less to start, we do not pick over 2.5 goals or higher on that game. Over 1.5 can still be the pick.")}
 ${line("Predicted line-up", "On the full analysis of a game, before the team sheet is out: our chance that each player we expect in the eleven starts. Players under 80% are named. The numbers are new and do not change a pick yet.")}
@@ -2075,7 +2077,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 120</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 121</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
