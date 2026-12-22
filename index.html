@@ -702,7 +702,7 @@ function xiNote(p, full){
 // LINE-UPS BEFORE THE TEAM SHEET (20 Dec 2026, the owner: the predicted line-ups and team news matter most; no pick is ever taken back).
 // Two plain notes from our own research, shown until kick-off or until the confirmed line-ups are out. The question mark: a side has a game
 // close either side of this one and we did not find what its manager plans, or it is expected to rest players. The second look, about
-// three hours before kick-off: what has changed since we made the pick. Both are information only. The texts arrive already made safe.
+// the morning of the game (until 22 Dec 2026: three hours before kick-off): what has changed since we made the pick. Both are information only. The texts arrive already made safe.
 function tnNote(p, full){
   const t = p.fixture && !p.result ? TN[p.fixture] : null; if (!t || started(p) || (XI[p.fixture] && XI[p.fixture].ok)) return "";
   const [home, away] = teams(p), nm = {H: home, A: away}, r = t.rot || {}, l = t.late && t.late.ok ? t.late : null, q = [];
@@ -721,8 +721,8 @@ function tnNote(p, full){
       return el.length < 9 ? "" : `${nm[k]}: ` + (low.length ? low.map(x => `${x[0]} ${Math.round(x[1])}%`).join(", ") + (low.length < el.length ? "; the others 80% or more" : "") : "all at 80% or more") + "."; };
     const rows = ["H", "A"].map(st).filter(Boolean);
     if (rows.length) out += one("Predicted line-up", "plain", "Our chance that each player we expect in the eleven starts. " + rows.join(" ") + " These numbers are new: we are checking them against the real line-ups before they affect any pick."); }
-  if (l) out += ch.length ? one(big >= 2 ? "Team news has changed" : "Team news update", big >= 2 ? "warn" : "plain", "Checked about three hours before kick-off. " + ch.map(k => `${nm[k]}: ${l[k].ch.join("; ")}.`).join(" ") + (full && !p.nobet ? " The pick stands and still counts in our record." : ""))
-    : full ? one("Team news checked", "plain", "Checked about three hours before kick-off: nothing new since we made the pick.") : "";
+  if (l) out += ch.length ? one(big >= 2 ? "Team news has changed" : "Team news update", big >= 2 ? "warn" : "plain", "Checked on the day of the game. " + ch.map(k => `${nm[k]}: ${l[k].ch.join("; ")}.`).join(" ") + (full && !p.nobet ? " The pick stands and still counts in our record." : ""))
+    : full ? one("Team news checked", "plain", "Checked on the day of the game: nothing new since we made the pick.") : "";
   return out;
 }
 // WHY THIS BET, for each of the other bets on a game. For everyone: our number against the price, and how often this very bet came in
@@ -1705,7 +1705,7 @@ ${line("Line-up question mark", "Shown before the team sheet is out, when a side
 ${line("A pick that is up stays up", "Once we have shown a pick we do not take it down, and that goes for a preview's pick as well. If the price moves, or a later look at the game would choose differently, the card says so, and the pick still counts in our record.")}
 ${line("Doubts to start", "When two or more players are rated 50% or less to start, we do not pick over 2.5 goals or higher on that game. Over 1.5 can still be the pick.")}
 ${line("Predicted line-up", "On the full analysis of a game, before the team sheet is out: our chance that each player we expect in the eleven starts. Players under 80% are named. The numbers are new and do not change a pick yet.")}
-${line("Team news update", "About three hours before kick-off we check the team news once more on every game with a pick, and the card shows what changed. A pick always stands and always counts.")}
+${line("Team news update", "On the morning of the game we check the team news once more on every game with a pick, and the card shows what changed. A pick always stands and always counts.")}
 ${line("Line-up warning", "From about an hour before kick-off the confirmed elevens are read, and read again until kick-off. A pick always stands and always counts. It gets a red warning, a strong mismatch, when the side we picked to win is without three or more players we expected to start. It gets an amber note, lower likelihood, when that side is two short, or when either side is three or more short on a bet on over 2.5 goals or more. Players we already expected to be out do not count: they were in our chance and in the price.")}
 ${line("Sources", "Each finding names where it came from. Club and league sites, a manager's own words, news agencies and established outlets count in full. Fan sites, rumour pages and social posts count only when a second source confirms them.")}
 ${line("Preview", "Researched days ahead, before team news is out. It may change, and it cannot be added yet.")}</div>`)}
@@ -2075,7 +2075,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 119</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 120</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
