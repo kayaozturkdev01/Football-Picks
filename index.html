@@ -466,6 +466,9 @@ async function loadRemote(quiet){
       const ex = raw.extra || {}; ["side","margin","probs","goals","checks","factors","auto","pm","form","early","was","pulled","need","reason","kind","kept","cagey","daily","hard"].forEach(k => { if (ex[k] != null) o[k] = ex[k]; });
       if (Array.isArray(ex.win) && ex.win.length >= 2 && (ex.win[0] === "H" || ex.win[0] === "A")) o.win = ex.win; // the favourite to win, a recommended bet of its own: [side, price, our chance]
       if (Array.isArray(ex.win2) && ex.win2.length >= 2 && (ex.win2[0] === "H" || ex.win2[0] === "A")) o.win2 = ex.win2;
+      // The final score of a game with no main pick (23 Dec 2026): the grader only scores rows that carry a main pick, so a favourite bet on a
+      // game we otherwise passed on was never settled and never reached the Record. The store now writes that game's 90-minute score to extra.fs.
+      if (!raw.score && /^\d+-\d+$/.test(String(ex.fs || ""))) o.fscore = String(ex.fs);
       // THE RESEARCH'S OWN CALL, where it was a side to win and differs from the bet the rule chose: on trial, with a count of its own.
       if (ex.ai && typeof ex.ai.pick === "string" && / to win$/.test(ex.ai.pick) && +ex.ai.chance > 0) o.ai = {pick: ex.ai.pick, chance: +ex.ai.chance, price: ex.ai.price != null && isFinite(+ex.ai.price) ? +ex.ai.price : null};
       if (Array.isArray(ex.mwin) && ex.mwin.length >= 2 && (ex.mwin[0] === "H" || ex.mwin[0] === "A")) o.mwin = ex.mwin; // the side that has to win, to win: [side, price, our chance] // the same side to win by two or more: [side, price]
@@ -2077,7 +2080,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 121</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 122</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
