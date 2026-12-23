@@ -77,6 +77,8 @@ a{color:inherit}
 .gauge .fill{position:absolute;left:0;top:12px;height:8px;border-radius:4px;background:var(--pitch)}
 .gauge .post{position:absolute;top:4px;width:3px;height:24px;margin-left:-1.5px;border-radius:2px;background:var(--price)}
 .gkey{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.gkey.now{color:var(--soft)}.gkey.now b{color:var(--ink)}.gkey .dot.ring{background:transparent!important;box-shadow:inset 0 0 0 2px currentColor}
+.gauge .nowp{position:absolute;top:8px;width:16px;height:16px;margin-left:-8px;border-radius:50%;box-sizing:border-box;border:3px solid var(--ink);background:var(--sheet)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:baseline}
 /* fixture rows */
 .fix{display:grid;grid-template-columns:1fr;gap:12px;padding:18px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule);text-decoration:none}
@@ -574,11 +576,11 @@ const status = p => p.pulled && p.nobet ? `<span class="tag bad">Withdrawn befor
 // How far our chance stands above the price, in points: the number the engine chooses a bet on.
 const edgeOf = p => p && !p.nobet && !p.noprice && p.chance != null && p.price != null ? Math.round(p.chance) - Math.round(p.price) : null;
 const edgeTxt = p => { const e = edgeOf(p); return e ? ` <span class="num">${e > 0 ? "+" : "−"}${Math.abs(e)}</span>` : ""; };
-function gauge(chance, price){
-  const c = Math.max(2, Math.min(100, chance));
-  if (price == null) return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, no price yet"><div class="track"></div><div class="fill" style="width:${c}%"></div></div>`;
+function gauge(chance, price, now){
+  const c = Math.max(2, Math.min(100, chance)), ring = now == null ? "" : `<div class="nowp" style="left:${Math.max(2, Math.min(98, now))}%"></div>`, said = now == null ? "" : `, ${Math.round(now)} in 100 now`;
+  if (price == null) return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100${said}, no price yet"><div class="track"></div><div class="fill" style="width:${c}%"></div>${ring}</div>`;
   const x = Math.max(1, Math.min(99, price));
-  return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100, price ${cents(price)}"><div class="track"></div><div class="fill" style="width:${c}%"></div><div class="post" style="left:${x}%"></div></div>`;
+  return `<div class="gauge" role="img" aria-label="Our chance ${Math.round(chance)} in 100${said}, price ${cents(price)}"><div class="track"></div><div class="fill" style="width:${c}%"></div><div class="post" style="left:${x}%"></div>${ring}</div>`;
 }
 const gkey = (chance, price) => `<div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Our chance <b class="num">${Math.round(chance)}%</b></span>${price == null ? `<span class="soft">Price not checked yet</span>` : `<span><i class="dot" style="background:var(--price)"></i>Price <b class="num">${Math.round(Math.max(0.5, Math.min(99.5, +price)))}%</b>${oddsMode() === "pct" ? "" : ` <span class="soft num">(${cents(price)})</span>`}</span>`}</div>`;
 
@@ -958,6 +960,23 @@ const openingCard = o => { const [h, a] = teams(o.p);
 <span><b>${o.team}</b> need this more.${dot(o.p.need.why)}</span>
 <span class="onums"><span class="col" style="gap:2px"><span class="soft xs">Our chance they win from here</span><b class="num big">${o.c}%</b></span><span class="col" style="gap:2px"><span class="soft xs">Worth buying only under</span><b class="num big">${o.under}%</b></span></span>
 <span class="xs soft">A quarter of your usual stake. The price moves in seconds, so check the live price yourself before you buy. Above ${o.under}%, leave it.</span></div>`; };
+// THE LIVE LINE ON A CARD IN PLAY (24 Dec 2026, the owner: where the bet stands now, small, under the numbers it went up with). Our chance now
+// is the sum My bets uses (liveChance: the score, the minute and red cards). The price now is the last one saved from the live market, shown only
+// while it is under four minutes old and was taken at the score on the card. It is information: nothing here says to bet, add or sell.
+const askNow = (code, s) => { const q = s.px || {}, c = code[0], n = +code.slice(1), tight = p => p && p[1] > 0 && p[1] - p[0] <= 8;
+  if (c === "O" && code.length > 1) { const p = q[cashKey(n)]; return s.h + s.a > n || !tight(p) ? null : p[1]; }
+  if (c === "U" && code.length > 1) { const p = q[cashKey(n)]; return !tight(p) || !(p[0] > 0) ? null : 100 - p[0]; }
+  if (/^[HDA]$/.test(code)) { const p = q[code.toLowerCase()]; return tight(p) ? p[1] : null; } return null; };
+function liveNow(p){
+  const m = passMain(p), fav = !!(m && m.fav && m.fav !== 2);
+  if (p.result || p.pulled || p.early || !p.fixture || !started(p) || (m ? !fav : !!p.nobet)) return null;
+  const L = LIVE[p.fixture]; if (!L || L.h == null || L.a == null || L.phase === "ET" || !p.probs || !p.goals) return null;
+  const leg = fav ? {side: m.code[0], margin: 1, probs: p.probs, goals: p.goals} : p, code = fav ? m.code[0] : pickCode(p);
+  let c = null; try { c = liveChance(leg, L); } catch (e) { c = null; } if (c == null || !isFinite(c)) return null;
+  const s = NOWPX[p.fixture], ask = s && code && !L.ft && Date.now() - s.t < 4 * 60000 && s.h === L.h && s.a === L.a ? askNow(code, s) : null;
+  return {c, ask: c > 0.5 && c < 99.5 ? ask : null};
+}
+const nowRow = v => !v ? "" : `<div class="gkey now"><span><i class="dot ring" style="color:var(--pitch)"></i>${v.c >= 99.5 ? "Now: as good as won" : v.c <= 0.5 ? "Now: cannot win" : `Now <b class="num">${Math.round(v.c)}%</b>`}</span>${v.ask != null ? `<span><i class="dot ring" style="color:var(--price)"></i>Now <b class="num">${Math.round(Math.max(0.5, Math.min(99.5, v.ask)))}%</b></span>` : ""}</div>`;
 function fixture(p){
   // + Add stays on a game that has kicked off, until it has a result, so a bet placed before kick-off can still be saved and tracked. The other bets on that game are offered only before kick-off.
   const can = canAdd(p), playing = !can && !p.nobet && !p.result && !p.early && p.day >= TODAY && started(p), mine = (can || playing) && betOf(p.id), on = own.includes(p.id);
@@ -971,7 +990,7 @@ function fixture(p){
   return `<div class="fix${p.nobet ? " pass" : ""}${passMain(p) ? " has" : ""}" data-go="pick-${p.id}">
 <span class="num soft" data-wide="1">${ktNow(p)}</span>
 <span class="col" style="gap:4px"><span class="row between" style="gap:12px;align-items:baseline"><span class="pk wide">${p.nobet ? (p.pulled ? "Withdrawn: " + p.pick : isPass(p) ? (passMain(p) ? (passMain(p).fav ? STAR : "") + esc(passMain(p).label) : "No recommended bet") : "Leaned " + p.pick) : star(p) + p.pick}</span><span class="num soft sm" data-narrow="1">${ktNow(p)}</span></span><span class="teams">${game}</span></span>
-<span class="col" style="gap:4px">${passMain(p) ? gauge(passMain(p).chance, passMain(p).price) + gkey(passMain(p).chance, passMain(p).price) : isPass(p) ? "" : gauge(p.chance, p.noprice ? null : p.price) + gkey(p.chance, p.noprice ? null : p.price)}</span>
+<span class="col" style="gap:4px">${(v => passMain(p) ? gauge(passMain(p).chance, passMain(p).price, v && v.c) + gkey(passMain(p).chance, passMain(p).price) + nowRow(v) : isPass(p) ? "" : gauge(p.chance, p.noprice ? null : p.price, v && v.c) + gkey(p.chance, p.noprice ? null : p.price) + nowRow(v))(liveNow(p))}</span>
 <span class="side"><span class="row wrap" style="gap:6px">${passMain(p) ? chip(passMain(p).level) : isPass(p) ? "" : chip(p.level)}${kindTag(p)}${p.cagey && !p.result ? `<span class="tag plain">Cagey game</span>` : ""}${passMain(p) ? (m => m.fav ? `<span class="tag good">${m.fav === 2 ? "Favourite by two" : m.fav === 3 ? "Has to win" : "Favourite to win"}</span>` : `<span class="tag plain">${m.price != null ? "Not recommended: no edge in its price" : "Not recommended: its price is not checked"}</span>`)(passMain(p)) + liveTag(p) : status(p)}${p.rp && p.rp.out ? `<span class="soft sm">Not a bet under today's rules</span>` : ""}</span>${passMain(p) ? passAdd(p) : mine ? `<a class="go" href="#bets">✓ In My bets</a>` : can || playing ? `<button class="add" data-own="${p.id}" aria-pressed="${on}">${on ? "✓ Added" : "+ Add"}</button>` : ""}</span>${tnNote(p)}${xiNote(p)}${favLine(p)}${passRows(p)}${aiRow(p) || otherRow(p)}${fold}</div>`;
 }
 function comingUp(d, picked){
@@ -1148,8 +1167,18 @@ async function loadLive(){
     // Do not redraw while someone is typing a stake or an offer.
     const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
     if (changed && !typing && /^(bets|pick-|picks|combos|$)/.test(location.hash.slice(1))) render();
-    if (location.hash === "#bets") { aiSweep(); loadHist(); }
+    if (location.hash === "#bets") { aiSweep(); loadHist(); } else if (/^(picks|$)/.test(location.hash.slice(1))) loadNow();
   } catch (e) { /* offline: the page keeps its last numbers */ }
+}
+// The latest live price of each game in play on the Picks page: one small read, at most every 80 seconds.
+let NOWPX = {}, nowAt = 0;
+async function loadNow(){
+  if (Date.now() - nowAt < 80000) return; const ids = [...new Set(DATA.picks.filter(p => p.day === TODAY && p.fixture && !p.result && started(p) && !overdue(p)).map(p => p.fixture))]; if (!ids.length) return; nowAt = Date.now();
+  try { const r = await fetch(SB.url + "/rest/v1/inplay_public?select=fixture_id,at,h,a,px&fixture_id=in.(" + ids.join(",") + ")&at=gte." + new Date(Date.now() - 6 * 60000).toISOString() + "&order=at.desc&limit=300", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
+    const next = {}; (await r.json()).forEach(x => { if (!next[x.fixture_id]) next[x.fixture_id] = {t: Date.parse(x.at), h: x.h, a: x.a, px: x.px || {}}; });
+    const changed = JSON.stringify(next) !== JSON.stringify(NOWPX); NOWPX = next;
+    const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"); if (changed && !typing && /^(picks|$)/.test(location.hash.slice(1))) render();
+  } catch (e) { /* no live prices: the card shows our own number alone */ }
 }
 function liveWatch(){ const need = liveIds().length > 0; if (need && !liveT) { loadLive(); liveT = setInterval(loadLive, 45000); } else if (!need && liveT) { clearInterval(liveT); liveT = null; } }
 const liveOf = p => { const b = legBase(p); if (!b || p.result || !b.fixture || koAt(b) > Date.now()) return null; return LIVE[b.fixture] || null; };
@@ -2080,7 +2109,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 122</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 123</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
