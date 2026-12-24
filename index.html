@@ -77,6 +77,12 @@ a{color:inherit}
 .gauge .fill{position:absolute;left:0;top:12px;height:8px;border-radius:4px;background:var(--pitch)}
 .gauge .post{position:absolute;top:4px;width:3px;height:24px;margin-left:-1.5px;border-radius:2px;background:var(--price)}
 .gkey{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.livedot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-left:6px}
+.lgrid{display:grid;gap:12px}.lcard,.ocard{gap:14px;cursor:pointer}
+.lscore{font-size:17px;line-height:1.3}.lscore .num{font-size:1.2em;margin:0 4px}.lmin{white-space:nowrap}.lbet{font-size:19px;line-height:1.2;font-weight:700}
+.lnums{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:end}.ocard.off .lbet,.ocard.off .lbig{color:var(--soft)}.lnums.three{grid-template-columns:repeat(3,1fr);gap:12px}.lbig{font-size:34px;line-height:1.05}.lbig.word{font-size:22px;line-height:1.2;color:var(--pitch)}.lbig.word.lost{color:var(--bad)}.lbig.thin{color:var(--soft)}
+.lnums.three .lbig{font-size:28px}
+@media(min-width:900px){.lgrid{grid-template-columns:1fr 1fr}}
 .gkey.now{color:var(--soft)}.gkey.now b{color:var(--ink)}.gkey .dot.ring{background:transparent!important;box-shadow:inset 0 0 0 2px currentColor}
 .gauge .nowp{position:absolute;top:8px;width:16px;height:16px;margin-left:-8px;border-radius:50%;box-sizing:border-box;border:3px solid var(--ink);background:var(--sheet)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:baseline}
@@ -293,13 +299,13 @@ details.advice[open] summary{margin-bottom:2px}
 <div class="app">
 <header class="bar">
 <a class="brand" href="#picks">FOOTBALL <i>PICKS</i></a>
-<nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
+<nav class="nav" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#live" data-tab="live">Live<i class="livedot" hidden></i></a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 <button class="ctl icon" data-theme-toggle="1" id="themebtn" aria-label="Switch between light and dark"></button>
 <a class="ctl icon" href="#settings" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.900l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.900-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.900.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.900 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.900l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.900.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.900-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.900V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></a>
 <a class="ctl" href="#owner" id="ownerbtn" hidden>Owner</a>
 </header>
 <main class="view" id="view"><noscript>This site needs JavaScript to show today's picks.</noscript></main>
-<nav class="foot" id="foot" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
+<nav class="foot" id="foot" aria-label="Sections"><a href="#picks" data-tab="picks">Picks</a><a href="#live" data-tab="live">Live<i class="livedot" hidden></i></a><a href="#bets" data-tab="bets">My bets</a><a href="#record" data-tab="record">Record</a><a href="#ask" data-tab="ask" hidden>Ask AI</a></nav>
 </div>
 <script>
 /* ===== CONTENT: this block is the only part that changes day to day ===== */
@@ -1026,6 +1032,101 @@ const dayDone = (mine, day) => mine.filter(p => p.result && !p.pulled && !(p.rp 
 // One finished (or past) pick as a line: the bet, the game with its score, the level, and Won or Lost.
 const doneLine = p => { const L = !p.result && p.fixture ? LIVE[p.fixture] : null, game = p.score ? p.match.replace(" v ", " " + p.score + " ") : L && L.h != null ? p.match.replace(" v ", " " + L.h + "-" + L.a + " ") + (L.ft ? " after 90 minutes" : "") : p.match;
   return `<a class="line" href="#pick-${p.pid || p.id}" style="text-decoration:none"><span class="col" style="gap:2px"><b style="font-weight:650">${p.pick}</b><span class="soft sm">${game}, price ${cents(p.price)}</span>${p.result && p.pm && p.pm.why ? `<span class="xs soft" style="white-space:normal">${esc(p.pm.why)}</span>` : ""}</span><span class="row" style="gap:10px">${chip(p.level)}<span class="${p.pulled ? "soft sm" : p.result === "Won" ? "won" : p.result ? "lost" : "soft sm"}" style="min-width:44px;text-align:right;white-space:nowrap">${p.pulled ? "Withdrawn" : p.result || "Result due"}</span></span></a>`; };
+// ================= THE LIVE PAGE (24 Dec 2026) =================
+// The owner: "Live" must not sit beside Singles and Combos (those are kinds of bet, Live is a time), and it must be plain what is what. So Live is a
+// page of its own in the main menu. It starts when the real team sheets are out and runs to the final whistle. Two parts: our picks being played
+// (the score, our chance now, the price now, what both were at kick-off), and live opportunities (the in-game calls, each written down once by the
+// server the moment it first appears, with the price then, and marked won or lost at full time whether or not it is still on this page).
+// Nothing here says to add to a bet. A kind of call is shown as a bet only once its own count supports it; until then it is "on trial".
+let LCALLS = [], LREC = {}, lcallsAt = 0;
+async function loadOpps(force){
+  if (!force && Date.now() - lcallsAt < 50000) return; lcallsAt = Date.now();
+  try { const h = {apikey: SB.key, Authorization: "Bearer " + SB.key};
+    const [a, b] = await Promise.all([fetch(SB.url + "/rest/v1/live_calls_public?select=id,fixture_id,match,kind,code,at,min,phase,h,a,price,chance,level,note,won,final&day=eq." + TODAY + "&order=at.desc&limit=200", {headers: h}), fetch(SB.url + "/rest/v1/live_calls_record?select=kind,n,won,price,made,since", {headers: h})]);
+    if (!a.ok || !b.ok) return; const calls = deepEsc(await a.json()), rec = {}; (await b.json()).forEach(r => { rec[r.kind] = r; });
+    const changed = JSON.stringify([calls, rec]) !== JSON.stringify([LCALLS, LREC]); LCALLS = Array.isArray(calls) ? calls : []; LREC = rec;
+    if (changed && location.hash === "#live") render();
+  } catch (e) { /* offline: the page keeps what it has */ }
+}
+// The kinds of live call: its name, what it is in one sentence, and (for a kind with no settled calls yet) what a look back found.
+const CALL_KINDS = {
+  behind: ["Favourite behind", "A side we made a strong favourite before kick-off is a goal down, so its price has dropped.", "New on 24 December. On the live prices we had saved before then, 5 of 9 such sides still won, at an average price of 48."],
+  goals: ["More goals to come", "The second half is priced for fewer goals than our numbers expect."],
+  hold: ["In front and holding", "A side in front is priced as less safe than our numbers make it."],
+  press: ["On top", "A side that is level or a goal down has had much the better of the last quarter of an hour."],
+  reason: ["Needs the result", "The side with more riding on this game is level or a goal down, and on top."]};
+// A kind has earned the word "bet" when 30 or more of its calls are settled and the same stake on each has made money. Until then: on trial.
+const kindProven = k => { const r = LREC[k]; return !!(r && r.n >= 30 && r.made > 0); };
+const kindCount = k => { const r = LREC[k], K = CALL_KINDS[k] || []; return r && r.n ? `${r.won} of ${r.n} won so far, ${r.made >= 0 ? "up" : "down"} ${Math.abs(r.made).toFixed(1)} stakes at an average price of ${r.price}.` : (K[2] || "No call of this kind has been settled yet."); };
+const callWins = code => code === "H" ? (i, j) => i > j : code === "A" ? (i, j) => j > i : code === "notH" ? (i, j) => i <= j : code === "notA" ? (i, j) => j <= i : code[0] === "O" ? (i, j) => i + j > +code.slice(1) : null;
+const callLabel = (code, p) => { const [h, a] = teams(p); return code === "H" ? h + " to win" : code === "A" ? a + " to win" : code === "notA" ? h + " not to lose" : code === "notH" ? a + " not to lose" : code[0] === "O" ? "Over " + code.slice(1) + " goals" : code; };
+// Our chance of any bet from here: the same sum as liveChance, for a bet given by its test on the final score.
+function chanceFrom(p, L, wins){
+  const m = model(p); if (!m || !wins || !L || L.h == null || L.phase === "ET") return null; if (L.ft) return wins(L.h, L.a) ? 100 : 0;
+  const gone = L.phase === "1H" ? Math.min(L.min, 47) : L.phase === "HT" ? 47 : 47 + Math.min(Math.max(L.min - 45, 0), 47), left = Math.max(0, 96 - gone) / 96;
+  const rH = (L.reds && L.reds.H) || 0, rA = (L.reds && L.reds.A) || 0, lh = m.lh * left * Math.pow(0.67, rH) * Math.pow(1.15, rA), la = m.la * left * Math.pow(0.67, rA) * Math.pow(1.15, rH);
+  let s = 0; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) if (wins(L.h + i, L.a + j)) s += pois(lh, i) * pois(la, j);
+  return Math.max(0, Math.min(100, s * 100));
+}
+const callAsk = (code, s) => { if (!s) return null; if (code === "notH" || code === "notA") { const q = (s.px || {})[code === "notH" ? "h" : "a"]; return q && q[0] > 0 && q[1] - q[0] <= 8 ? 100 - q[0] : null; } return askNow(code, s); };
+const liveWhen = L => !L ? "Kicked off" : L.ft ? "90 mins" : L.phase === "HT" ? "Half time" : L.min != null ? L.min + "'" : "Live";
+// Where a bet stands on the score alone, in a few words.
+function standing(code, L, p){
+  const [h, a] = teams(p), tot = L.h + L.a, rH = (L.reds && L.reds.H) || 0, rA = (L.reds && L.reds.A) || 0, men = (rH ? ` ${h} are down to ${11 - rH} men.` : "") + (rA ? ` ${a} are down to ${11 - rA} men.` : "");
+  if (code[0] === "O") { const need = Math.floor(+code.slice(1)) + 1 - tot; return (need <= 0 ? "Already over " + code.slice(1) + "." : "Needs " + need + " more goal" + (need === 1 ? "" : "s") + ".") + men; }
+  if (code[0] === "U") { const room = Math.ceil(+code.slice(1)) - tot; return (room <= 0 ? "Already over the line." : room + " more goal" + (room === 1 ? "" : "s") + " would lose it.") + men; }
+  const d = (code[0] === "H" ? 1 : -1) * (L.h - L.a), who = code[0] === "H" ? h : a; return (d > 0 ? `${who} are in front by ${d}.` : d < 0 ? `${who} are behind by ${-d}.` : "Level.") + men;
+}
+// One of our picks being played.
+function liveCard(p0){
+  const p = passedCard(p0) || p0, L = LIVE[p.fixture], m = passMain(p), fav = !!(m && m.fav && m.fav !== 2), has = fav || (!m && !p.nobet && !!p.pick);
+  if (!has || !L || L.h == null || L.a == null) return "";
+  const [home, away] = teams(p), v = liveNow(p), code = fav ? m.code[0] : pickCode(p), bet = fav ? esc(m.label) : p.pick, c0 = Math.round(fav ? m.chance : p.chance), pr0 = fav ? m.price : p.noprice ? null : p.price;
+  const leg = fav ? Object.assign({}, p, {side: m.code[0], margin: 1, isAlt: false}) : p; let sg = null; try { sg = signFor(leg, L); } catch (e) { sg = null; }
+  const dec = v && (v.c >= 99.5 || v.c <= 0.5), now = v ? (v.c >= 99.5 ? "As good as won" : v.c <= 0.5 ? "Cannot win now" : Math.round(v.c) + "%") : "–";
+  const mark = fav ? (favValue(p) ? STAR : "") : star(p), kind = fav ? (favValue(p) ? `<span class="tag good">Favourite to win</span>` : `<span class="tag plain">Likely winner: no edge in its price</span>`) : kindTag(p);
+  return `<div class="panel lcard" data-go="pick-${p.id}">
+<div class="row between" style="gap:12px;align-items:baseline"><span class="lscore">${home} <b class="num">${L.h}-${L.a}</b> ${away}</span><span class="num lmin">${liveWhen(L)}</span></div>
+<div class="row wrap" style="gap:8px;align-items:center"><b class="lbet">${mark}${bet}</b>${chip(fav ? m.level : p.level)}${kind}</div>
+<div class="lnums"><div class="col" style="gap:2px"><span class="soft xs">Our chance now</span><b class="num lbig${dec ? " word" : ""}${v && v.c <= 0.5 ? " lost" : ""}">${now}</b><span class="soft xs">${c0}% at kick-off</span></div>
+<div class="col" style="gap:2px"><span class="soft xs">${v && v.ask != null ? "Price now" : "Price at kick-off"}</span><b class="num lbig${v && v.ask != null ? "" : " thin"}">${v && v.ask != null ? Math.round(v.ask) + "%" : pr0 != null ? Math.round(pr0) + "%" : "–"}</b><span class="soft xs">${v && v.ask != null ? (pr0 != null ? Math.round(pr0) + "% at kick-off" : "") : dec ? "" : "No live price for this game"}</span></div></div>
+${v && !dec ? gauge(c0, pr0, v.c) : ""}
+<span class="sm">${standing(code, L, p)}</span>${signTag(sg)}</div>`;
+}
+// Two of the kinds are calls on a gap: the bet was priced five points or more under our own number when it was called, so "worth taking under"
+// and "gone" mean something. The other kinds are calls on the situation (a favourite a goal down, a side on top): our own number, which only
+// knows the score, the clock and red cards, is often below the price there, and what is on trial is whether such sides do better than it says.
+const EDGE_KINDS = {goals: 1, hold: 1};
+// One live opportunity: a call the server wrote down, with where it stands now. Returns [order, html].
+function callCard(c){
+  const p0 = DATA.picks.find(x => x.fixture === c.fixture_id); if (!p0) return null; const p = passedCard(p0) || p0, L = LIVE[c.fixture_id]; if (!L || L.h == null || L.ft || !/^(1H|HT|2H)$/.test(L.phase || "")) return null;
+  const K = CALL_KINDS[c.kind] || [c.kind, ""], wins = callWins(c.code), now = chanceFrom(p0, L, wins); if (now == null) return null;
+  const s = NOWPX[c.fixture_id], ask = s && Date.now() - s.t < 4 * 60000 && s.h === L.h && s.a === L.a ? callAsk(c.code, s) : null, under = Math.max(1, Math.round(now) - 3), done = now >= 99.5 || now <= 0.5;
+  const edge = !!EDGE_KINDS[c.kind];
+  const state = done ? (now >= 99.5 ? ["good", "As good as won", 4] : ["bad", "Cannot win now", 4]) : ask == null ? ["plain", "Check the live price", 2] : edge ? (ask <= under ? ["good", "Still under our number", 0] : ask <= now ? ["warn", "Closing: the price is nearly at our number", 1] : ["plain", "Gone: the price has passed our number", 3]) : ask <= under ? ["good", "Under our own number", 0] : ["plain", "Above our own number", 1];
+  const [home, away] = teams(p), side = c.code === "H" || c.code === "notA" ? "H" : c.code === "A" || c.code === "notH" ? "A" : "", P = PRESS[c.fixture_id], fresh = P && P.last && P.at && Date.now() - new Date(P.at).getTime() < 4 * 60000;
+  const shots = fresh ? (side ? (w => w ? `${side === "H" ? home : away}: ${w} in the last ${P.win || 10} minutes.` : "")(pressWords(pressSum(P.last[side] || {}, {}))) : (w => w ? `Both sides together: ${w} in the last ${P.win || 10} minutes.` : "")(pressWords(pressSum(P.last.H || {}, P.last.A || {})))) : "";
+  const why = [String(c.note || "").replace(/^[^:]*:\s*/, "").replace(/^./, x => x.toUpperCase()).replace(/([^.])$/, "$1."), shots, edge ? "" : "Our own number here is only the score, the clock and red cards. What is on trial is whether sides in this spot do better than it says."].filter(Boolean);
+  return [state[2], `<div class="panel ocard${state[2] >= 3 ? " off" : ""}" data-go="pick-${p0.id}">
+<div class="row between wrap" style="gap:6px 12px;align-items:baseline"><span class="row wrap" style="gap:8px;align-items:center"><span class="tag ${kindProven(c.kind) ? "good" : "plain"}">${kindProven(c.kind) ? "Bet" : "On trial"}</span><b>${K[0]}</b></span><span class="soft sm">${home} <b class="num" style="color:var(--ink)">${L.h}-${L.a}</b> ${away} <span class="num">${liveWhen(L)}</span></span></div>
+<div class="row wrap" style="gap:8px;align-items:center"><b class="lbet">${callLabel(c.code, p)}</b>${chip(levelOf(now))}<span class="tag ${state[0]}">${state[1]}</span></div>
+<div class="lnums three"><div class="col" style="gap:2px"><span class="soft xs">Our chance now</span><b class="num lbig">${Math.round(now)}%</b></div><div class="col" style="gap:2px"><span class="soft xs">Price now</span><b class="num lbig${ask == null ? " thin" : ""}">${ask == null ? "–" : Math.round(ask) + "%"}</b></div><div class="col" style="gap:2px"><span class="soft xs">${edge ? "Worth taking under" : "Price when called"}</span><b class="num lbig">${edge ? under : Math.round(c.price)}%</b></div></div>
+<div class="col" style="gap:4px"><span class="sm"><b>Why.</b> ${why.join(" ")}</span><span class="soft xs">Called at ${c.phase === "HT" ? "half time" : c.min + "'"} with the score ${c.h}-${c.a}: our chance ${Math.round(c.chance)}%, price ${Math.round(c.price)}%. From the live match data, read every minute.</span><span class="soft xs">${K[0]}: ${kindCount(c.kind)}</span></div></div>`];
+}
+function viewLive(){
+  const mine = DATA.picks.filter(p => p.day === TODAY && p.fixture && !p.result && !p.pulled && started(p) && !overdue(p) && leagueOn(p.league)).sort((a, b) => koAt(a) - koAt(b));
+  const cards = mine.map(p => [p, liveCard(p)]), ours = cards.filter(x => x[1]), rest = cards.filter(x => !x[1] && LIVE[x[0].fixture] && LIVE[x[0].fixture].h != null);
+  const seen = new Set(), calls = LCALLS.filter(c => c.won == null).map(callCard).filter(Boolean).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const next = DATA.picks.filter(p => p.day === TODAY && !p.result && !started(p) && (ready(p) || p.status === "skipped")).sort((a, b) => koAt(a) - koAt(b))[0];
+  const kinds = Object.keys(CALL_KINDS).map(k => `<div class="line" style="align-items:flex-start"><span class="col" style="gap:2px"><b style="font-weight:650">${CALL_KINDS[k][0]}</b><span class="soft sm" style="white-space:normal">${CALL_KINDS[k][1]}</span></span><span class="col" style="gap:2px;align-items:flex-end;text-align:right;min-width:42%"><span class="tag ${kindProven(k) ? "good" : "plain"}">${kindProven(k) ? "Bet" : "On trial"}</span><span class="soft xs" style="white-space:normal">${kindCount(k)}</span></span></div>`).join("");
+  return `<div class="col" style="gap:6px"><h1 class="h1">Live</h1><span class="soft">From the team sheets to the final whistle. Our picks being played, and new chances as the game changes.</span></div>
+<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Our picks in play${ours.length ? " (" + ours.length + ")" : ""}</h2><span class="soft sm">Our chance updates about every minute, the live price every two.</span></div>
+${ours.length ? `<div class="lgrid">${ours.map(x => x[1]).join("")}</div>` : `<div class="panel" style="align-items:flex-start;gap:6px"><b style="font-weight:650">No pick of ours is being played right now.</b><span class="soft">${next ? "The next game we researched kicks off at " + kt(next) + ": " + next.match + "." : "Nothing more of ours kicks off today."}</span><a class="go" href="#picks">Today's picks</a></div>`}
+${rest.length ? `<div class="panel" style="gap:0"><div class="grp">Also being played: games we researched and have no bet on</div>${rest.map(x => { const p = x[0], L = LIVE[p.fixture], [h, a] = teams(p); return `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span>${h} <b class="num">${L.h}-${L.a}</b> ${a}</span><span class="num soft">${liveWhen(L)}</span></a>`; }).join("")}</div>` : ""}</div>
+<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Live opportunities${calls.length ? " (" + calls.length + ")" : ""}</h2><span class="soft sm">A chance the game itself has opened. Each one is written down the moment it appears, with the price then, and counted won or lost at full time.</span></div>
+${calls.length ? `<div class="lgrid">${calls.join("")}</div><span class="soft sm">Stake a quarter of your usual at most, once. The live price moves in seconds: check it yourself, and above the figure we give, leave it.</span>` : `<div class="panel" style="align-items:flex-start;gap:6px"><b style="font-weight:650">No live opportunity right now.</b><span class="soft">One appears here when a game we researched gives it, and it changes or goes as the score, the clock and the price move.</span></div>`}</div>
+<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">How each kind has done</h2><span class="soft sm">Every call counts, including the ones that were gone a minute later. A kind is called a bet once 30 of its calls are settled and it is ahead. Until then it is on trial.</span></div><div class="panel" style="gap:0">${kinds}</div></div>`;
+}
 // Singles and Combos are two views of the one Picks tab. Each keeps its own address, so the back button and links still work.
 const kindTabs = k => `<nav class="kind" aria-label="Kind of pick"><a href="#picks" aria-current="${k === "singles"}">Singles</a><a href="#combos" aria-current="${k === "combos"}">Combos</a></nav>`;
 function viewPicks(){
@@ -1050,7 +1151,7 @@ function viewPicks(){
   const daySays = !placed.length ? "No picks listed where you bet" : recN === placed.length ? gN + ", " + (recN === 1 ? "recommended" : recN === 2 ? "both recommended" : "all recommended") : gN + ": " + kSay.join(", ");
   const restSays = [kN.day ? "picks of the day, which are higher risk" : "", kN.high ? "picks whose price has gone too high" : "", kN.early ? "previews with no price yet" : "", kN.nobet ? "games we passed on" : ""].filter(Boolean);
   const inPlay = past || day !== TODAY ? [] : placed.filter(p => !p.nobet && started(p));
-  const ops = past || day !== TODAY ? [] : openings(), liveTab = picksTab === "live" && !past && day === TODAY;
+  const ops = past || day !== TODAY ? [] : openings(), liveTab = false; // the in-play view moved to the Live page (24 Dec 2026)
   // What the Filter button says while it is closed: how many choices differ from the usual, and which.
   const fParts = [liveTab ? "Live now" : picksTab === "rec" ? "Recommended" : "", (TOPS.find(x => x[0] === picksTop && x[0]) || [])[1] || "", lvAll() ? "" : LEVELS.filter(l => picksLv.has(l[0])).map(l => l[1]).join(", "), sortOn().join() === "league" ? "" : sortOn().map(k => (SORTS.find(x => x[0] === k) || [])[1] || "").filter(Boolean).join(" then ")].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || tierOf(a) - tierOf(b) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (recd(b) ? 1 : 0) - (recd(a) ? 1 : 0) || (a.nobet && !recd(a) ? 1 : 0) - (b.nobet && !recd(b) ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
@@ -1081,7 +1182,7 @@ ${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out o
 ${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
 ${!past && (all.length || ops.length || inPlay.length || liveTab) ? `<div class="filt"><button class="more" data-filt="1" aria-expanded="${filtOpen}" style="min-height:40px">Filter and sort${fN ? " · " + fN : ""}</button>${ownerKey() ? `<button class="more" data-ow="goresearch" style="min-height:40px" title="These are our games. Run the full research on any other game.">Analyse any game</button>` : ""}${fSum ? `<span class="soft sm">${fSum}</span>` : ""}${fN ? `<button class="more" data-filt="reset" style="min-height:40px">Clear</button>` : ""}${offN ? `<span class="soft sm">${offN} not listed in the US ${offN > 1 ? "are" : "is"} hidden. <a class="go" href="#settings">Change</a></span>` : ""}</div>
 ${filtOpen ? `<div class="panel filtp">
-<div class="frow"><span class="soft sm">Show</span><div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All games (${placed.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button>${day === TODAY ? `<button class="day" role="tab" data-pview="live" aria-pressed="${liveTab}">Live now${inPlay.length ? " (" + inPlay.length + ")" : ""}</button>` : ""}</div></div>
+<div class="frow"><span class="soft sm">Show</span><div class="seg" role="tablist"><button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec" && !liveTab}">All games (${placed.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Recommended (${recN})</button></div></div>
 <div class="frow"><span></span><span class="soft sm">★ Recommended is a pick at a fair price or better, for your usual stake. ${restSays.length ? "All games adds " + (restSays.length > 1 ? restSays.slice(0, -1).join(", ") + " and " + restSays[restSays.length - 1] : restSays[0]) + "." : "Today every game listed is recommended."}</span></div>
 <div class="frow"><span class="soft sm">Games</span><div class="seg" role="group" aria-label="Which games to show">${TOPS.map(([k, name]) => `<button class="day" data-top="${k}" aria-pressed="${picksTop === k}">${name}</button>`).join("")}</div></div>
 <div class="frow"><span class="soft sm">Risk</span><div class="lvbar" role="group" aria-label="Risk levels to show">${LEVELS.map(([k, name]) => `<button class="lv ${k}" data-lv="${k}" aria-pressed="${picksLv.has(k)}"><i></i>${name}<span class="num">${lvN(k)}</span></button>`).join("")}</div></div>
@@ -1173,8 +1274,8 @@ async function loadLive(){
     let changed = false; (await r.json()).forEach(x => { if (x.live && JSON.stringify(LIVE[x.id]) !== JSON.stringify(x.live)) { LIVE[x.id] = x.live; changed = true; } if (x.press && JSON.stringify(PRESS[x.id]) !== JSON.stringify(x.press)) { PRESS[x.id] = x.press; changed = true; } if (x.xi && JSON.stringify(XI[x.id]) !== JSON.stringify(x.xi)) { XI[x.id] = x.xi; changed = true; } if (x.tn) { const t = deepEsc(x.tn); if (JSON.stringify(TN[x.id]) !== JSON.stringify(t)) { TN[x.id] = t; changed = true; } } });
     // Do not redraw while someone is typing a stake or an offer.
     const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
-    if (changed && !typing && /^(bets|pick-|picks|combos|$)/.test(location.hash.slice(1))) render();
-    if (location.hash === "#bets") { aiSweep(); loadHist(); } else if (/^(picks|$)/.test(location.hash.slice(1))) loadNow();
+    if (changed && !typing && /^(bets|pick-|picks|combos|live|$)/.test(location.hash.slice(1))) render();
+    if (location.hash === "#bets") { aiSweep(); loadHist(); } else if (/^(picks|live|$)/.test(location.hash.slice(1))) { loadNow(); if (location.hash === "#live") loadOpps(); }
   } catch (e) { /* offline: the page keeps its last numbers */ }
 }
 // The latest live price of each game in play on the Picks page: one small read, at most every 80 seconds.
@@ -1184,7 +1285,7 @@ async function loadNow(){
   try { const r = await fetch(SB.url + "/rest/v1/inplay_public?select=fixture_id,at,h,a,px&fixture_id=in.(" + ids.join(",") + ")&at=gte." + new Date(Date.now() - 6 * 60000).toISOString() + "&order=at.desc&limit=300", {headers: {apikey: SB.key, Authorization: "Bearer " + SB.key}}); if (!r.ok) return;
     const next = {}; (await r.json()).forEach(x => { if (!next[x.fixture_id]) next[x.fixture_id] = {t: Date.parse(x.at), h: x.h, a: x.a, px: x.px || {}}; });
     const changed = JSON.stringify(next) !== JSON.stringify(NOWPX); NOWPX = next;
-    const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"); if (changed && !typing && /^(picks|$)/.test(location.hash.slice(1))) render();
+    const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"); if (changed && !typing && /^(picks|live|$)/.test(location.hash.slice(1))) render();
   } catch (e) { /* no live prices: the card shows our own number alone */ }
 }
 function liveWatch(){ const need = liveIds().length > 0; if (need && !liveT) { loadLive(); liveT = setInterval(loadLive, 45000); } else if (!need && liveT) { clearInterval(liveT); liveT = null; } }
@@ -2117,7 +2218,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 124</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 125</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -2209,7 +2310,7 @@ function render(){
   const typed = [...v.querySelectorAll("[data-stake],[data-paid]")].map(i => { const f = i.dataset.stake != null ? "stake" : "paid"; return [f, i.dataset[f], i.value, document.activeElement === i]; });
   let tab = "picks";
   try {
-  const needsLive = ["picks", "combos", "bets"].includes(h) || /^(pick-|record|history)/.test(h);
+  const needsLive = ["picks", "combos", "bets", "live"].includes(h) || /^(pick-|record|history)/.test(h);
   if (offline && !live && needsLive) {
     // Said on the page it was asked for, with a way out: inside a viewer the live picks cannot be reached at all.
     tab = h === "bets" ? "bets" : /^record|^history/.test(h) ? "record" : "picks";
@@ -2227,17 +2328,20 @@ function render(){
   else if (h === "record" || h === "record-combos") { v.innerHTML = viewRecord(h !== "record"); tab = "record"; }
   else if (h === "history" || h === "history-combos") { v.innerHTML = viewHistory(h !== "history"); tab = "record"; }
   else if (h === "bets") { v.innerHTML = viewBets(); tab = "bets"; loadHist(); }
+  else if (h === "live") { v.innerHTML = viewLive(); tab = "live"; loadOpps(); loadNow(); }
   else if (h.indexOf("pick-") === 0) v.innerHTML = viewPick(h.slice(5));
   else v.innerHTML = viewPicks();
   } catch (e) {
     // The page says what went wrong, so it can be reported and fixed.
-    tab = h === "bets" ? "bets" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
+    tab = h === "bets" ? "bets" : h === "live" ? "live" : h === "ask" ? "ask" : /^record|^history/.test(h) ? "record" : "picks";
     v.innerHTML = `<div class="panel" style="align-items:flex-start"><h2 class="h2">This page could not be shown</h2><p class="soft">Something on it failed. Please send us this line: <b class="num" style="color:var(--ink)">${esc(String((e && e.message) || e).slice(0, 160))}</b> (version 104, ${esc(h || "picks")}).</p><a class="btn" href="#picks">Back to picks</a></div>`;
     try { console.error(e); } catch (x) {}
   }
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const tb = document.getElementById("themebtn"); tb.innerHTML = isDark() ? ICON_SUN : ICON_MOON; tb.setAttribute("aria-label", isDark() ? "Switch to light" : "Switch to dark"); tb.title = isDark() ? "Light" : "Dark";
   try { liveWatch(); } catch (e) { oops(e, "live scores"); }
+  // The dot on "Live" in the menu: a game we researched is being played.
+  try { const on = DATA.picks.some(p => p.day === TODAY && p.fixture && !p.result && started(p) && !overdue(p)); document.querySelectorAll("[data-tab=live] .livedot").forEach(e => { e.hidden = !on; }); } catch (e) { /* the menu works without the dot */ }
   document.getElementById("ownerbtn").hidden = !ownerKey();
   document.querySelectorAll("[data-tab=ask]").forEach(a => a.hidden = !ownerKey());
   typed.forEach(([f, k, val, focus]) => { const i = [...v.querySelectorAll("[data-" + f + "]")].find(x => x.dataset[f] === k); if (i) { i.value = val; if (focus) i.focus(); } });
