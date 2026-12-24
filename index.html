@@ -287,9 +287,13 @@ details.advice[open] summary{margin-bottom:2px}
 .btn[aria-pressed="true"]{background:var(--pitch-soft);border-color:var(--pitch);color:var(--low)}
 .btn.main{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .out{padding:4px 10px;border-radius:8px;font-size:13px;font-weight:650}
-.toggle{min-height:50px;padding:8px 16px;border-radius:12px;border:1px solid var(--edge);background:var(--sheet);font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left}
-.toggle[aria-pressed="true"]{background:var(--pitch-soft);border-color:var(--pitch)}
-.toggle>span:last-child{font-size:14px;color:var(--soft);white-space:nowrap}
+.toggle{min-height:48px;padding:6px 2px;border:0;border-bottom:1px solid var(--rule);background:transparent;font-weight:600;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;color:var(--soft)}
+.toggle[aria-pressed="true"]{color:var(--ink)}
+.toggle>span:last-child{flex:none;position:relative;width:42px;height:24px;border-radius:12px;background:var(--edge);font-size:0;color:transparent;transition:background .15s}
+.toggle>span:last-child::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--sheet);transition:transform .15s}
+.toggle[aria-pressed="true"]>span:last-child{background:var(--pitch)}.toggle[aria-pressed="true"]>span:last-child::after{transform:translateX(18px)}
+.lgroups{display:flex;flex-direction:column;gap:28px}.lgroup{display:flex;flex-direction:column;gap:4px;break-inside:avoid}.lgroup .lglist{display:flex;flex-direction:column}
+@media(min-width:900px){.lgroups{display:block;columns:3 300px;column-gap:48px}.lgroup{margin-bottom:32px}}
 .pagegrid,.pcol{display:flex;flex-direction:column;gap:20px}
 /* owner tools */
 .inp{height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--edge);background:var(--sheet);font:inherit;color:inherit;min-width:0;width:100%}
@@ -1613,23 +1617,27 @@ async function loadCash(){
   cashBusy = false; if (location.hash === "#record-cash") render();
 }
 const CASH_FROM = "2026-12-18";
+let cashKind = "combos";
 function viewCash(){
-  loadCash(); const L = CASH || [], n = L.length, sum = (l, k) => l.reduce((a, x) => a + +x[k], 0), st = v => (v >= 0 ? "Up " : "Down ") + Math.abs(v).toFixed(1) + " stakes", cls = v => v >= 0 ? "won" : "lost";
-  const head = `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">in-game cash-outs</span></h1><span class="soft">Our ready-made combos, followed through the live prices of their games. One line for holding to the end, one for cashing out when we called a high point.</span></div>${recTabs("cash", "record")}`;
+  loadCash(); const single = cashKind === "singles", L = (CASH || []).filter(x => single ? +x.n === 1 : +x.n > 1), n = L.length, sum = (l, k) => l.reduce((a, x) => a + +x[k], 0), cls = v => v >= 0 ? "won" : "lost";
+  const word = k => single ? (k === 1 ? "single" : "singles") : (k === 1 ? "combo" : "combos"), bank = parseFloat(load("fp_bank", "")) || 0, unit = bank ? Math.max(1, Math.round(bank / 100)) : 10;
+  const cash = v => (v >= 0 ? "+" : "−") + money(Math.abs(v * unit)), st = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + " stakes";
+  const sw = `<div class="sw" role="tablist" aria-label="Which bets" style="max-width:320px"><button role="tab" data-ckind="combos" aria-pressed="${!single}">Combos</button><button role="tab" data-ckind="singles" aria-pressed="${single}">Singles</button></div>`;
+  const head = `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">in-game cash-outs</span></h1><span class="soft">A paper record: our picks followed through the live prices of their games. Held to the end, against cashed out when we called a high point.</span></div>${recTabs("cash", "record")}${sw}`;
   if (!CASH) return head + `<div class="panel"><span class="soft">Loading the record.</span></div>`;
-  if (!n) return head + `<div class="panel" style="align-items:flex-start"><h2 class="h2">No combo counted yet</h2><p class="soft">Counting started on ${longDay(CASH_FROM)}. A day is added when its last game has finished. A combo counts when every game in it had live prices, because only then could it have been cashed out.</p></div>`;
+  if (!n) return head + `<div class="panel" style="align-items:flex-start"><h2 class="h2">No ${word(1)} counted yet</h2><p class="soft">${single ? "Singles are counted from 24 December 2026." : "Counting started on " + longDay(CASH_FROM) + "."} A day is added when its last game has finished. A ${word(1)} counts when ${single ? "its game" : "every game in it"} had live prices, because only then could it have been cashed out.</p></div>`;
   const called = L.filter(x => x.fired), hold = sum(L, "hold"), call = sum(L, "call_profit");
-  const row = ([k, name]) => { const x = L.filter(c => c.level === k); return `<div class="line" style="gap:12px;flex-wrap:wrap"><span class="row" style="gap:10px;align-items:center">${chip(k)}<span class="soft sm">${x.length ? x.length + " combo" + (x.length > 1 ? "s" : "") + ", " + x.filter(c => c.fired).length + " called" : "None yet"}</span></span>${x.length ? `<span class="sm" style="white-space:nowrap">Held <b class="num ${cls(sum(x, "hold"))}">${(sum(x, "hold") >= 0 ? "+" : "") + sum(x, "hold").toFixed(1)}</b> · Cashed out <b class="num ${cls(sum(x, "call_profit"))}">${(sum(x, "call_profit") >= 0 ? "+" : "") + sum(x, "call_profit").toFixed(1)}</b></span>` : ""}</div>`; };
-  const day = L[0].day, hm = t => new Date(t).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"}), pc = v => (v >= 0 ? "+" : "") + (+v).toFixed(2);
+  const row = ([k, name]) => { const x = L.filter(c => c.level === k); return `<div class="line" style="gap:12px;flex-wrap:wrap"><span class="row" style="gap:10px;align-items:center">${chip(k)}<span class="soft sm">${x.length ? x.length + " " + word(x.length) + ", " + x.filter(c => c.fired).length + " called" : "None yet"}</span></span>${x.length ? `<span class="sm" style="white-space:nowrap">Held <b class="num ${cls(sum(x, "hold"))}">${cash(sum(x, "hold"))}</b> · Cashed out <b class="num ${cls(sum(x, "call_profit"))}">${cash(sum(x, "call_profit"))}</b></span>` : ""}</div>`; };
+  const day = L[0].day, hm = t => new Date(t).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
   const one = c => { const legs = (Array.isArray(c.legs) ? c.legs : []).map(id => byId(id)).filter(Boolean);
-    return `<div class="panel" style="gap:8px"><div class="row between" style="gap:10px;flex-wrap:wrap"><span class="row" style="gap:10px;align-items:center">${chip(c.level)}<b style="font-weight:650">${COUNT[c.n] || c.n + " picks"}</b><span class="num betmult">${(1 / c.price).toFixed(2)}x</span></span><span class="tag ${c.result === "Won" ? "good" : "bad"}">${c.result === "Won" ? "Won" : "Lost"}</span></div>
-${legs.length ? `<span class="soft sm">${legs.map(q => q.pick + ", " + q.match).join(" · ")}</span>` : ""}
-<div class="row between sm" style="gap:12px;flex-wrap:wrap"><span>Held to the end <b class="num ${cls(+c.hold)}">${pc(c.hold)}</b></span><span>${c.fired ? `Our call: cash out at ${hm(c.call_at)}, worth ${Math.round(c.call_w * 100)}% of the payout <b class="num ${cls(+c.call_profit)}">${pc(c.call_profit)}</b>` : "No high point called: held"}</span></div></div>`; };
-  return head + `<div class="panel"><div class="row between" style="align-items:baseline"><h2 class="h2">In-game cash-outs</h2><span class="soft sm">${n} combo${n > 1 ? "s" : ""}, ${called.length} called</span></div>
-<div class="grid two" style="gap:10px 40px"><div class="col" style="gap:2px"><span class="soft sm">Held to the end</span><span class="num big${n < 30 ? " thin" : ""} ${cls(hold)}" style="font-size:28px">${st(hold)}</span></div><div class="col" style="gap:2px"><span class="soft sm">Cashed out at our call</span><span class="num big${n < 30 ? " thin" : ""} ${cls(call)}" style="font-size:28px">${st(call)}</span></div></div>
-<span class="soft sm">The same stake on every combo. Where we made no call, the combo is held in both lines.${n < 30 ? " Fewer than 30 combos so far: too few to judge." : ""}</span>
+    return `<div class="panel" style="gap:8px"><div class="row between" style="gap:10px;flex-wrap:wrap"><span class="row" style="gap:10px;align-items:center">${chip(c.level)}<b style="font-weight:650">${single ? (legs[0] ? legs[0].pick : "Single") : COUNT[c.n] || c.n + " picks"}</b><span class="num betmult">${(1 / c.price).toFixed(2)}x</span></span><span class="tag ${c.result === "Won" ? "good" : "bad"}">${c.result === "Won" ? "Won" : "Lost"}</span></div>
+${legs.length ? `<span class="soft sm">${single ? legs[0].match : legs.map(q => q.pick + ", " + q.match).join(" · ")}</span>` : ""}
+<div class="row between sm" style="gap:12px;flex-wrap:wrap"><span>Held to the end <b class="num ${cls(+c.hold)}">${cash(+c.hold)}</b></span><span>${c.fired ? `Cashed out at ${hm(c.call_at)} <b class="num ${cls(+c.call_profit)}">${cash(+c.call_profit)}</b>` : "No high point called: held"}</span></div></div>`; };
+  return head + `<div class="panel"><div class="row between" style="align-items:baseline;flex-wrap:wrap;gap:4px 16px"><h2 class="h2">${money(unit)} on every ${word(1)}</h2><span class="soft sm">${n} ${word(n)}, ${called.length} called</span></div>
+<div class="grid two" style="gap:10px 40px"><div class="col" style="gap:2px"><span class="soft sm">Held to the end</span><span class="num big${n < 30 ? " thin" : ""} ${cls(hold)}" style="font-size:34px">${cash(hold)}</span><span class="soft xs">${st(hold)}</span></div><div class="col" style="gap:2px"><span class="soft sm">Cashed out at our call</span><span class="num big${n < 30 ? " thin" : ""} ${cls(call)}" style="font-size:34px">${cash(call)}</span><span class="soft xs">${st(call)}</span></div></div>
+<span class="soft sm">${bank ? "Your stake plan's flat stake" : "A flat stake of 10"} on every ${word(1)}. Where we made no call, the ${word(1)} is held in both lines.${n < 30 ? " Too few to judge yet." : ""}</span>
 <div class="col" style="gap:0">${LEVELS.map(row).join("")}</div></div>
-<p class="xs soft" style="max-width:820px">How to read it. We call a high point when a goal has just lifted a combo to its best so far, it is worth at least half its full payout and more than was paid, and ten more minutes without a goal would cost a tenth of that or more. The cash-out is counted at the live price of that moment. A real cash-out offer is usually a little lower.</p>
+<p class="xs soft" style="max-width:68ch">How to read it. We call a high point when a goal has just lifted a bet to its best so far and waiting looks likely to cost more than it adds. The cash-out is counted at the live price of that moment. A real cash-out offer is usually a little lower. This is a record on paper: no money was staked.</p>
 <h2 class="h2" style="padding-top:6px">${day === TODAY ? "Today" : longDay(day)}, one by one</h2><div class="grid">${L.filter(c => c.day === day).map(one).join("")}</div>`;
 }
 const levelRow = (label, x) => `<div class="line">${label}<span class="row" style="gap:14px;align-items:baseline">${x.length ? `<span class="num pct">${share(x)}%</span><span class="soft sm" style="min-width:78px;text-align:right">${wonN(x)} of ${x.length} won</span>` : `<span class="soft sm">None yet</span>`}</span></div>`;
@@ -1838,8 +1846,8 @@ ${done}
 ${wherePick()}` : `<a class="back" href="#settings">Back to settings</a>`}
 <div class="col" style="gap:6px">${isFirst ? `<h2 class="h2">What do you follow?</h2>` : `<h1 class="h1">Your leagues</h1>`}<span class="soft">Leagues, cups and international football across Europe. Turn off what you don't follow.</span></div>
 ${isFirst ? "" : done}
-${DATA.leagues.map(([g, names]) => { const on = names.filter(leagueOn).length; return `<div class="col" style="gap:10px"><div class="row between"><h2 class="h2">${g}</h2><button class="more" data-group="${g}" style="min-height:0">${on ? "Turn all off" : "Turn all on"}</button></div>
-<div class="grid">${names.map(n => `<button class="toggle" data-league="${n}" aria-pressed="${leagueOn(n)}"><span>${n}</span><span>${leagueOn(n) ? "On" : "Off"}</span></button>`).join("")}</div></div>`; }).join("")}
+<div class="lgroups">${DATA.leagues.map(([g, names]) => { const on = names.filter(leagueOn).length; return `<div class="lgroup"><div class="row between" style="align-items:baseline"><h2 class="h2">${g}</h2><button class="more" data-group="${g}" style="min-height:0">${on ? "All off" : "All on"}</button></div>
+<div class="lglist">${names.map(n => `<button class="toggle" role="switch" aria-checked="${leagueOn(n)}" data-league="${n}" aria-pressed="${leagueOn(n)}"><span>${n}</span><span>${leagueOn(n) ? "On" : "Off"}</span></button>`).join("")}</div></div>`; }).join("")}</div>
 ${done}`;
 }
 
@@ -2079,7 +2087,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 131</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 132</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -2211,7 +2219,7 @@ document.addEventListener("click", e => {
   const bw = e.target.closest("[data-betwhy]"); if (bw) { const id = bw.dataset.betwhy; if (openBet.has(id)) openBet.delete(id); else { openBet.add(id); const q = byId(id.split("~")[1]); if (ownerKey() && q && q.fixture && !DEEP[q.fixture]) loadDeep(q.fixture); } render(); return; }
   const sm = e.target.closest("[data-why]"); if (sm) { const id = sm.dataset.why; if (openWhy.has(id)) openWhy.delete(id); else openWhy.add(id); render(); return; }
   const card = e.target.closest("[data-go]"); if (card && !e.target.closest("a,button,input,label,select,summary")) { location.hash = "#" + card.dataset.go; return; }
-  const t = e.target.closest("[data-none],[data-top],[data-day],[data-call],[data-league],[data-own],[data-lv],[data-lvup],[data-filt],[data-sortk],[data-where],[data-trial],[data-done],[data-ptab],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
+  const t = e.target.closest("[data-none],[data-top],[data-day],[data-call],[data-league],[data-own],[data-lv],[data-lvup],[data-filt],[data-sortk],[data-where],[data-trial],[data-done],[data-ptab],[data-ckind],[data-theme-toggle],[data-bet],[data-ow],[data-group],[data-chat],[data-askpick],[data-rec],[data-ctab],[data-pview],[data-betform],[data-betsave],[data-betdel],[data-retry],[data-slip],[data-odds],[data-span],[data-ailive],[data-aitoggle]"); if (!t) return;
   if (t.dataset.ailive) { aiLive(betState(t.dataset.ailive), true); return; }
   if (t.dataset.aitoggle) { save("fp_ai_live", !aiOn()); render(); if (aiOn()) aiSweep(); return; }
   if (t.dataset.span) { recSpan = t.dataset.span; render(); return; }
@@ -2243,6 +2251,7 @@ document.addEventListener("click", e => {
   if (t.dataset.rec) recLevel = t.dataset.rec;
   else if (t.dataset.ctab) comboTab = t.dataset.ctab;
   else if (t.dataset.pview) picksTab = t.dataset.pview;
+  else if (t.dataset.ckind) cashKind = t.dataset.ckind === "singles" ? "singles" : "combos";
   else if (t.dataset.sortk) { const k = t.dataset.sortk; picksSort = k === "league" ? [] : [k]; save("fp_sort", picksSort); }
   else if (t.dataset.lvup) { const n = LEVELS.findIndex(l => l[0] === t.dataset.lvup); picksLv = new Set(LEVELS.slice(0, (n < 0 ? LEVELS.length - 1 : n) + 1).map(l => l[0])); save("fp_lv", [...picksLv]); }
   else if (t.dataset.filt) { if (t.dataset.filt === "reset") { picksTop = ""; save("fp_top", picksTop); picksLv = ALL_LV(); save("fp_lv", [...picksLv]); picksSort = []; save("fp_sort", picksSort); } else filtOpen = !filtOpen; }
