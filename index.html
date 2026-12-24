@@ -106,19 +106,11 @@ a{color:inherit}
 .setl{text-decoration:none;color:inherit}
 .myrec{gap:0}.myrec summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}.myrec summary::-webkit-details-marker{display:none}.myrec summary:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
 #oops{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;max-width:720px;margin:0 auto;padding:10px 14px;border-radius:10px;background:var(--bad-soft);color:var(--bad);border:1px solid currentColor;font-size:13px;line-height:1.4}
-.pgrid{display:flex;flex-direction:column;gap:20px;min-width:0}.prail,.pmain{display:flex;flex-direction:column;gap:14px;min-width:0}.pmain{gap:24px}
-.pdate{display:none}.psum:empty,.ptiles:empty{display:none}
-.pctl{display:flex;align-items:center;gap:10px}
+.filt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.filtp{gap:14px}.frow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}.filtp .seg{margin:0;padding:0;flex-wrap:wrap;overflow:visible}
 .sw{display:flex;flex:1;padding:3px;border-radius:12px;background:var(--rule);gap:3px;min-width:0}
 .sw button{flex:1;height:40px;border:0;border-radius:9px;background:transparent;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap}
 .sw button[aria-pressed="true"]{background:var(--sheet);color:var(--ink);box-shadow:0 0 0 1px var(--edge)}
-.sw .num,.fbtn .num{margin-left:4px}
-.fbtn{height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--edge);background:var(--sheet);font-size:14px;font-weight:650;white-space:nowrap}
-.fbtn[aria-expanded="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
-.filtp{display:none;flex-direction:column;gap:14px;padding:16px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}.filtp.open{display:flex}
-.frow{display:flex;flex-direction:column;gap:6px;min-width:0}.filtp .seg{margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible}.filtp .day{height:38px;padding:0 4px;font-size:13px;min-width:0}
-.ptiles{display:flex;gap:10px;flex-wrap:wrap}
-.tile{flex:1 1 150px;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;border:1px solid var(--rule);background:var(--sheet);text-decoration:none;min-width:0}.tile>.num{font-size:18px}
+@media(max-width:520px){.frow{grid-template-columns:1fr;gap:6px}}
 .h3r{font-size:17px;font-weight:700}.find p .src,.line .src{display:inline;padding:1px 6px;font-size:12px;white-space:normal}.out.good{background:var(--pitch-soft);color:var(--pitch)}.find p{max-width:68ch}
 .psec{display:none;flex-direction:column;gap:16px;min-width:0}.psec.on{display:flex}
 @media(min-width:1100px){.pagegrid .ptabs{display:none}.pagegrid .psec{display:flex}.pagegrid .pcol:last-child{display:flex;flex-direction:column;gap:36px}}
@@ -126,19 +118,7 @@ a{color:inherit}
 .fix.nop{background:transparent;gap:8px;padding:14px 18px}.nptag{font-size:13px;font-weight:700;color:var(--soft)}.npgame{font-size:17px;font-weight:650;line-height:1.25}.npline{line-height:1.45}
 .alsol,.ffacts{grid-column:1/-1}
 .gkey.gk2{align-items:flex-start;font-size:14px}.gkey.gk2 b{font-size:17px;margin-left:2px}.gkey.gk2 .col>b{margin:0}
-.tile .trow{display:none}.tile .trow .livesc b{font-size:1em}
-@media(min-width:1100px){
-.pgrid{display:grid;grid-template-columns:264px minmax(0,1fr);gap:24px 40px;align-items:start}
-.prail{position:sticky;top:92px;gap:16px}.h1.pdate{display:block;font-size:28px}
-.prail .days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.prail .days .day{min-width:0;height:40px;font-size:13px}
-.prail .filtp .seg{grid-template-columns:1fr 1fr}.tile .trow{display:flex}
-.pctl .fbtn{display:none}.prail .filtp{display:flex;padding:0;border:0;background:transparent}
-.ptiles{flex-direction:column}.tile{flex:none}
-.list.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-.list.cards>.kogrp,.list.cards>.panel,.list.cards>.more{grid-column:1/-1}
-}
-.pside{display:none}
-@media(min-width:1800px){.pgrid{grid-template-columns:280px minmax(0,1fr) 360px}.prail .ptiles{display:none}.pside{display:flex;flex-direction:column;gap:16px;position:sticky;top:92px;grid-column:3;grid-row:1}.pmain{grid-column:2;grid-row:1}}
+
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lv{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);background:transparent;font:inherit;font-size:14px;font-weight:650;color:var(--soft);white-space:nowrap;cursor:pointer}
 .lv i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
@@ -305,11 +285,16 @@ details.advice[open] summary{margin-bottom:2px}
 .tag.own{white-space:normal;text-align:right;max-width:100%}
 .btn:disabled{opacity:.5}
 @media (min-width:900px){
-.bar{padding:14px max(40px,calc((100% - 1760px)/2))}
+.bar{padding:14px max(40px,calc((100% - 1560px)/2))}
 .brand{margin-right:28px;font-size:20px}
 .nav{display:flex}
 .foot{display:none}
-.view{padding:36px max(40px,calc((100% - 1760px)/2)) 56px;gap:28px}
+.view{padding:36px max(40px,calc((100% - 1560px)/2)) 56px;gap:28px}
+.days{max-width:820px}
+.fix{grid-template-columns:minmax(240px,1.1fr) minmax(280px,1.3fr) minmax(130px,auto);align-items:center;gap:14px 28px;padding:16px 22px}
+.fix>*:nth-child(n+4){grid-column:1/-1}
+.fix .side{flex-direction:column;align-items:flex-end;gap:6px}
+.fix.nop{grid-template-columns:1fr;gap:8px}.fix.nop>*{grid-column:1/-1}
 .h1{font-size:40px}
 .takes{flex-direction:row;flex-wrap:wrap;gap:6px 26px}
 .slip{bottom:16px}
@@ -1075,7 +1060,7 @@ function viewPicks(){
   const restSays = [kN.day ? "picks of the day, which are higher risk" : "", kN.high ? "picks whose price has gone too high" : "", kN.early ? "previews with no price yet" : "", kN.nobet ? "games we passed on" : ""].filter(Boolean);
   const inPlay = past || day !== TODAY ? [] : placed.filter(p => !p.nobet && started(p));
   const ops = past || day !== TODAY ? [] : openings(), liveTab = false; // the in-play view moved to the Live page (24 Dec 2026)
-  const fParts = [(TOPS.find(x => x[0] === picksTop && x[0]) || [])[1] || "", lvAll() ? "" : "Up to " + LEVELS[lvUp()][1], sortOn().join() === "league" ? "" : "By " + ((SORTS.find(x => x[0] === sortOn()[0]) || [])[1] || "").toLowerCase()].filter(Boolean), fN = fParts.length;
+  const fParts = [picksTab === "rec" ? "★ Picks" : "", (TOPS.find(x => x[0] === picksTop && x[0]) || [])[1] || "", lvAll() ? "" : "Up to " + LEVELS[lvUp()][1], sortOn().join() === "league" ? "" : "By " + ((SORTS.find(x => x[0] === sortOn()[0]) || [])[1] || "").toLowerCase()].filter(Boolean), fN = fParts.length, fSum = fParts.join(" · ");
   const order = (a, b) => (started(a) ? 1 : 0) - (started(b) ? 1 : 0) || tierOf(a) - tierOf(b) || (isBig(b) ? 1 : 0) - (isBig(a) ? 1 : 0) || (recd(b) ? 1 : 0) - (recd(a) ? 1 : 0) || (a.nobet && !recd(a) ? 1 : 0) - (b.nobet && !recd(b) ? 1 : 0) || levelRank(a.level) - levelRank(b.level) || (b.chance - b.price) - (a.chance - a.price);
   if (liveTab) body = (ownerKey() ? callsPanel() : "") + (inPlay.length || ops.length ? ops.map(openingCard).join("") + inPlay.slice().sort((a, b) => koAt(a) - koAt(b)).map(fixture).join("") : `<div class="panel" style="align-items:flex-start"><h2 class="h2">No game is in play</h2><p class="soft">From kick-off, each of today's picks shows here with the live score.</p></div>`);
   else if (!todays.length && !bigPassed.length) body = `<div class="panel" style="align-items:flex-start"><h2 class="h2">${past ? "No picks that day" : "No picks yet"}</h2>${past ? "" : `<p class="soft">${day === TODAY ? "The engine researches today's games through the morning. A pick appears here only when it recommends one." : "The week ahead gets a preview first, a few games at a time. The full research runs the evening before the game."}</p>`}</div>`;
@@ -1096,35 +1081,25 @@ function viewPicks(){
   }
   const ctl = !past && (all.length || ops.length || inPlay.length);
   const row = (name, html) => `<div class="frow"><span class="soft sm">${name}</span><div class="seg" role="group" aria-label="${name}">${html}</div></div>`;
-  const filter = ctl ? [`<div class="pctl"><div class="sw" role="tablist" aria-label="Show"><button role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Picks <span class="num">${recN}</span></button><button role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games <span class="num">${placed.length}</span></button></div><button class="fbtn" data-filt="1" aria-expanded="${filtOpen}">Filter${fN ? ` <span class="num">${fN}</span>` : ""}</button></div>`, `<div class="filtp${filtOpen ? " open" : ""}">
-${row("Leagues", TOPS.map(([k, name]) => `<button class="day" data-top="${k}" aria-pressed="${picksTop === k}">${name}</button>`).join(""))}
+  const says = past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? daySays : over.length || due.length ? "All of today's picks have finished" : "No picks");
+  return `${kindTabs("singles")}
+<div class="row between wrap" style="align-items:flex-end;gap:16px">
+<div class="col" style="gap:4px"><h1 class="h1">${long}</h1><span class="soft psum">${says}</span></div>
+${fin.length ? `<a class="btn" href="#record"><span class="num">${won} won out of ${fin.length}</span><span class="soft sm">today so far</span></a>` : ""}</div>
+<div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
+${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
+${ctl ? `<div class="filt"><button class="more" data-filt="1" aria-expanded="${filtOpen}" style="min-height:40px">Filter and sort${fN ? " · " + fN : ""}</button>${ownerKey() ? `<button class="more" data-ow="goresearch" style="min-height:40px" title="These are our games. Run the full research on any other game.">Analyse any game</button>` : ""}${fSum ? `<span class="soft sm">${fSum}</span>` : ""}${fN ? `<button class="more" data-filt="reset" style="min-height:40px">Clear</button>` : ""}${offN ? `<span class="soft sm">${offN} not listed in the US ${offN > 1 ? "are" : "is"} hidden. <a class="go" href="#settings">Change</a></span>` : ""}</div>
+${filtOpen ? `<div class="panel filtp">
+${row("Show", `<button class="day" role="tab" data-pview="all" aria-pressed="${picksTab !== "rec"}">All games (${placed.length})</button><button class="day" role="tab" data-pview="rec" aria-pressed="${picksTab === "rec"}">★ Picks (${recN})</button>`)}
+${row("Leagues", TOPS.map(([k, name]) => `<button class="day" data-top="${k}" aria-pressed="${picksTop === k}">${name}</button>`).join("") + `<a class="go" href="#leagues" style="align-self:center;margin-left:6px;white-space:nowrap">Choose my own</a>`)}
 ${row("Risk up to", LEVELS.map(([k, name], i) => `<button class="day" data-lvup="${k}" aria-pressed="${lvUp() === i}">${name}</button>`).join(""))}
 ${row("Sort", SORTS.map(([k, name]) => `<button class="day" data-sortk="${k}" aria-pressed="${sortOn()[0] === k}">${name}</button>`).join(""))}
-<span class="row between" style="gap:12px"><a class="go" href="#leagues">Choose my own leagues</a>${fN ? `<button class="more" data-filt="reset" style="min-height:0;align-self:center">Reset</button>` : ""}</span></div>`] : ["", ""];
-  const says = past ? (doneN ? "How it went: " + wonN + " won out of " + doneN : "Finished") : (all.length ? daySays : over.length || due.length ? "All of today's picks have finished" : "No picks");
-  const todayTile = fin.length ? `<a class="tile" href="#record"><span class="soft sm">Today so far</span><span class="num">${won} won out of ${fin.length}</span></a>` : "";
-  const playTile = inPlay.length ? `<a class="tile" href="#live"><span class="soft sm"><i class="ldot"></i>In play now</span><span class="num">${inPlay.length} ${inPlay.length === 1 ? "pick" : "picks"}</span>${inPlay.slice(0, 6).map(p => `<span class="sm row between trow" style="gap:10px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.match}</span><span class="num sm">${ktNow(p)}</span></span>`).join("")}</a>` : "";
-  return `${kindTabs("singles")}
-<div class="pgrid">
-<aside class="prail">
-<h1 class="h1 pdate">${long}</h1>
-<div class="days">${DATA.days.map(d => `<button class="day" data-day="${d.id}" aria-pressed="${d.id === day}">${d.label}</button>`).join("")}</div>
-${filter[0]}
-<span class="soft sm psum">${says}${offN ? `. ${offN} not listed in the US ${offN > 1 ? "are" : "is"} hidden. <a class="go" href="#settings">Change</a>` : ""}</span>
-${filter[1]}
-${ctl && ownerKey() ? `<button class="more" data-ow="goresearch" style="min-height:36px" title="These are our games. Run the full research on any other game.">Analyse any game</button>` : ""}
-<div class="ptiles">${todayTile}${playTile}</div>
-</aside>
-<aside class="pside"><div class="ptiles">${todayTile}${playTile}</div></aside>
-<div class="pmain">
-${busy.length ? `<div class="panel" style="gap:6px"><span class="soft sm">Being researched now, a few minutes each</span>${busy.map(p => `<b style="font-weight:650">${p.match}</b>`).join("")}</div>` : ""}
-<div class="list cards">${body}${!past && noneN ? `<button class="more" data-none="1" aria-expanded="${showNone}" style="align-self:flex-start">${showNone ? "Hide the other games with no pick" : "Show " + noneN + (noneN === 1 ? " more game" : " more games") + " with no pick"}</button>` : ""}</div>
+</div>` : ""}` : ""}
+<div class="list">${body}${!past && noneN ? `<button class="more" data-none="1" aria-expanded="${showNone}" style="align-self:flex-start">${showNone ? "Hide the other games with no pick" : "Show " + noneN + (noneN === 1 ? " more game" : " more games") + " with no pick"}</button>` : ""}</div>
 ${over.length || due.length ? `<div class="col" style="gap:10px"><div class="row between wrap" style="gap:4px 16px;align-items:baseline"><h2 class="h2">Finished ${day === TODAY ? "today" : "that day"}: ${overWon} won, ${over.length - overWon} lost${due.length ? ", " + due.length + " awaiting " + (due.length > 1 ? "results" : "a result") : ""}</h2><a class="go" href="#record">Full record</a></div><div class="panel" style="gap:0">${over.slice().sort((a, b) => (a.result === "Won" ? 0 : 1) - (b.result === "Won" ? 0 : 1) || levelRank(a.level) - levelRank(b.level)).concat(due).map(doneLine).join("")}</div>${due.length ? `<span class="soft sm">A result is marked once the game is fully over. A cup game that goes to extra time or penalties takes longer, but the bet is still settled on the score after 90 minutes.</span>` : ""}</div>` : ""}
+${past ? "" : slip()}
 ${past ? "" : noBets(day, new Set(all.map(p => p.id)))}
 ${comingUp(day, todays.concat(passedOn(day)))}
-</div>
-</div>
-${past ? "" : slip()}
 <p class="xs soft">${past ? "These games are over. Every pick we showed is listed, won or lost. " : ""}Estimates, not guarantees. 18+ only. <a href="#guide">How it works</a>. <a href="#safe">Bet safely</a>.</p>`;
 }
 function viewPick(id){
@@ -1625,7 +1600,7 @@ function viewCash(){
   const sw = `<div class="sw" role="tablist" aria-label="Which bets" style="max-width:320px"><button role="tab" data-ckind="combos" aria-pressed="${!single}">Combos</button><button role="tab" data-ckind="singles" aria-pressed="${single}">Singles</button></div>`;
   const head = `<div class="col" style="gap:4px"><h1 class="h1">Record <span class="soft" style="font-size:16px;font-weight:500;font-stretch:100%">in-game cash-outs</span></h1><span class="soft">A paper record: our picks followed through the live prices of their games. Held to the end, against cashed out when we called a high point.</span></div>${recTabs("cash", "record")}${sw}`;
   if (!CASH) return head + `<div class="panel"><span class="soft">Loading the record.</span></div>`;
-  if (!n) return head + `<div class="panel" style="align-items:flex-start"><h2 class="h2">No ${word(1)} counted yet</h2><p class="soft">${single ? "Singles are counted from 24 December 2026." : "Counting started on " + longDay(CASH_FROM) + "."} A day is added when its last game has finished. A ${word(1)} counts when ${single ? "its game" : "every game in it"} had live prices, because only then could it have been cashed out.</p></div>`;
+  if (!n) return head + `<div class="panel" style="align-items:flex-start"><h2 class="h2">No ${word(1)} counted yet</h2><p class="soft">${"Counting started on " + longDay(CASH_FROM) + "."} A day is added when its last game has finished. A ${word(1)} counts when ${single ? "its game" : "every game in it"} had live prices, because only then could it have been cashed out.</p></div>`;
   const called = L.filter(x => x.fired), hold = sum(L, "hold"), call = sum(L, "call_profit");
   const row = ([k, name]) => { const x = L.filter(c => c.level === k); return `<div class="line" style="gap:12px;flex-wrap:wrap"><span class="row" style="gap:10px;align-items:center">${chip(k)}<span class="soft sm">${x.length ? x.length + " " + word(x.length) + ", " + x.filter(c => c.fired).length + " called" : "None yet"}</span></span>${x.length ? `<span class="sm" style="white-space:nowrap">Held <b class="num ${cls(sum(x, "hold"))}">${cash(sum(x, "hold"))}</b> · Cashed out <b class="num ${cls(sum(x, "call_profit"))}">${cash(sum(x, "call_profit"))}</b></span>` : ""}</div>`; };
   const day = L[0].day, hm = t => new Date(t).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
@@ -2087,7 +2062,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 132</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 133</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
@@ -2254,7 +2229,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.ckind) cashKind = t.dataset.ckind === "singles" ? "singles" : "combos";
   else if (t.dataset.sortk) { const k = t.dataset.sortk; picksSort = k === "league" ? [] : [k]; save("fp_sort", picksSort); }
   else if (t.dataset.lvup) { const n = LEVELS.findIndex(l => l[0] === t.dataset.lvup); picksLv = new Set(LEVELS.slice(0, (n < 0 ? LEVELS.length - 1 : n) + 1).map(l => l[0])); save("fp_lv", [...picksLv]); }
-  else if (t.dataset.filt) { if (t.dataset.filt === "reset") { picksTop = ""; save("fp_top", picksTop); picksLv = ALL_LV(); save("fp_lv", [...picksLv]); picksSort = []; save("fp_sort", picksSort); } else filtOpen = !filtOpen; }
+  else if (t.dataset.filt) { if (t.dataset.filt === "reset") { picksTab = "all"; picksTop = ""; save("fp_top", picksTop); picksLv = ALL_LV(); save("fp_lv", [...picksLv]); picksSort = []; save("fp_sort", picksSort); } else filtOpen = !filtOpen; }
   else if (t.dataset.none) showNone = !showNone;
   else if (t.dataset.top !== undefined) { picksTop = t.dataset.top; save("fp_top", picksTop); }
   else if (t.dataset.lv) { const k = t.dataset.lv; if (k === "all") picksLv = ALL_LV(); else { if (picksLv.has(k)) picksLv.delete(k); else picksLv.add(k); if (!picksLv.size) picksLv = ALL_LV(); } save("fp_lv", [...picksLv]); }
