@@ -974,6 +974,7 @@ async function loadOpps(force){
   } catch (e) { /* offline: the page keeps what it has */ }
 }
 const CALL_KINDS = {
+  eleven: ["Team sheet", "Before kick-off: a side starts without several players we expected, so we look at its opponent to win.", "New on 24 December. In a look back over one week, 12 of 24 such sides won, at an average price of 42."],
   behind: ["Favourite behind", "A side we made a strong favourite before kick-off is a goal down, so its price has dropped.", "New on 24 December. On the live prices we had saved before then, 5 of 9 such sides still won, at an average price of 48."],
   goals: ["More goals to come", "The second half is priced for fewer goals than our numbers expect."],
   hold: ["In front and holding", "A side in front is priced as less safe than our numbers make it."],
@@ -1014,22 +1015,22 @@ ${dec ? "<div></div>" : `<div class="col" style="gap:2px"><span class="soft xs">
 }
 const EDGE_KINDS = {goals: 1, hold: 1};
 function callCard(c){
-  const p0 = DATA.picks.find(x => x.fixture === c.fixture_id); if (!p0) return null; const p = passedCard(p0) || p0, L = LIVE[c.fixture_id]; if (!L || L.h == null || L.ft || !/^(1H|HT|2H)$/.test(L.phase || "")) return null;
-  const K = CALL_KINDS[c.kind] || [c.kind, ""], wins = callWins(c.code), now = chanceFrom(p0, L, wins); if (now == null) return null;
-  const s = NOWPX[c.fixture_id], ask = s && Date.now() - s.t < 4 * 60000 && s.h === L.h && s.a === L.a ? callAsk(c.code, s) : null, under = Math.max(1, Math.round(now) - 3), done = now >= 99.5 || now <= 0.5;
+  const p0 = DATA.picks.find(x => x.fixture === c.fixture_id); if (!p0) return null; const p = passedCard(p0) || p0, pre = c.phase === "PRE" && !started(p0), L = pre ? null : LIVE[c.fixture_id]; if (!pre && (!L || L.h == null || L.ft || !/^(1H|HT|2H)$/.test(L.phase || ""))) return null;
+  const K = CALL_KINDS[c.kind] || [c.kind, ""], wins = callWins(c.code), now = pre ? +c.chance : chanceFrom(p0, L, wins); if (now == null || !isFinite(now)) return null;
+  const s = NOWPX[c.fixture_id], ask = pre ? obPrice(p0, c.code) : s && Date.now() - s.t < 4 * 60000 && s.h === L.h && s.a === L.a ? callAsk(c.code, s) : null, under = Math.max(1, Math.round(now) - 3), done = now >= 99.5 || now <= 0.5;
   const edge = !!EDGE_KINDS[c.kind];
-  const state = done ? (now >= 99.5 ? ["good", "As good as won", 4] : ["bad", "Cannot win now", 4]) : ask == null ? ["plain", "Check the live price", 2] : edge ? (ask <= under ? ["good", "Still under our number", 0] : ask <= now ? ["warn", "Closing: the price is nearly at our number", 1] : ["plain", "Gone: the price has passed our number", 3]) : ask <= under ? ["good", "Under our own number", 0] : ["plain", "Above our own number", 1];
+  const state = done ? (now >= 99.5 ? ["good", "As good as won", 4] : ["bad", "Lost", 4]) : ask == null ? ["plain", pre ? "Check the price" : "Check the live price", 2] : edge ? (ask <= under ? ["good", "Still under our number", 0] : ask <= now ? ["warn", "Closing: the price is nearly at our number", 1] : ["plain", "Gone: the price has passed our number", 3]) : ask <= under ? ["good", "Under our own number", 0] : ["plain", "Above our own number", 1];
   const [home, away] = teams(p), side = c.code === "H" || c.code === "notA" ? "H" : c.code === "A" || c.code === "notH" ? "A" : "", P = PRESS[c.fixture_id], fresh = P && P.last && P.at && Date.now() - new Date(P.at).getTime() < 4 * 60000;
   const shots = fresh ? (side ? (w => w ? `${side === "H" ? home : away}: ${w} in the last ${P.win || 10} minutes.` : "")(pressWords(pressSum(P.last[side] || {}, {}))) : (w => w ? `Both sides together: ${w} in the last ${P.win || 10} minutes.` : "")(pressWords(pressSum(P.last.H || {}, P.last.A || {})))) : "";
-  const why = [String(c.note || "").replace(/^[^:]*:\s*/, "").replace(/^./, x => x.toUpperCase()).replace(/([^.])$/, "$1."), shots, edge ? "" : "Our own chance is below the price here: this kind is on trial on how such sides have done."].filter(Boolean);
+  const why = [String(c.note || "").replace(/^[^:]*:\s*/, "").replace(/^./, x => x.toUpperCase()).replace(/([^.])$/, "$1."), shots, edge ? "" : ask != null && ask <= now ? "This kind is on trial: it is judged on how such sides have done." : "Our own chance is below the price here: this kind is on trial on how such sides have done."].filter(Boolean);
   return [state[2], `<div class="panel ocard${state[2] >= 3 ? " off" : ""}" data-go="pick-${p0.id}">
-<div class="row between wrap" style="gap:6px 12px;align-items:baseline"><span class="soft sm"><b style="color:var(--ink)">${K[0]}</b></span><span class="soft sm">${home} <b class="num" style="color:var(--ink)">${L.h}-${L.a}</b> ${away} <span class="num">${liveWhen(L)}</span></span></div>
+<div class="row between wrap" style="gap:6px 12px;align-items:baseline"><span class="soft sm"><b style="color:var(--ink)">${K[0]}</b></span><span class="soft sm">${pre ? `${home} v ${away} <span class="num">${kt(p0)}</span>` : `${home} <b class="num" style="color:var(--ink)">${L.h}-${L.a}</b> ${away} <span class="num">${liveWhen(L)}</span>`}</span></div>
 <div class="row wrap" style="gap:8px;align-items:center"><b class="lbet">${callLabel(c.code, p)}</b>${chip(levelOf(now))}</div>
-<div class="lnums"><div class="col" style="gap:2px"><span class="soft xs">Our chance now</span><b class="num lbig">${Math.round(now)}%</b></div><div class="col" style="gap:2px"><span class="soft xs">Price now</span><b class="num lbig${ask == null ? " none" : ""}">${ask == null ? "none" : Math.round(ask) + "%"}</b></div></div>
+<div class="lnums"><div class="col" style="gap:2px"><span class="soft xs">${pre ? "Our chance" : "Our chance now"}</span><b class="num lbig">${Math.round(now)}%</b></div><div class="col" style="gap:2px"><span class="soft xs">Price now</span><b class="num lbig${ask == null ? " none" : ""}">${ask == null ? "none" : Math.round(ask) + "%"}</b></div></div>
 <span class="row wrap" style="gap:8px;align-items:center"><span class="tag ${state[0]}">${state[1]}</span>${edge && state[2] < 3 ? `<span class="soft sm">Good value under <b class="num" style="color:var(--ink)">${under}%</b></span>` : ""}</span>
 <span class="sm"><b>Why.</b> ${why[0]}</span>
 <span class="row between wrap" style="gap:6px 12px;align-items:baseline"><span class="soft sm"><span class="tag ${kindProven(c.kind) ? "good" : "plain"}" style="margin-right:6px">${kindProven(c.kind) ? "Bet" : "On trial"}</span>${kindCount(c.kind, 1)}</span></span>
-<button class="more whybtn" data-why="call-${c.id}" aria-expanded="${openWhy.has("call-" + c.id)}" style="min-height:36px">Details</button>${openWhy.has("call-" + c.id) ? `<div class="col" style="gap:4px">${why.slice(1).map(x => `<span class="sm">${x}</span>`).join("")}<span class="soft xs">Found at ${c.phase === "HT" ? "half time" : c.min + "'"} with the score ${c.h}-${c.a}: our chance ${Math.round(c.chance)}%, price ${Math.round(c.price)}%. From the live match data, read every minute.</span><span class="soft xs">${K[0]}: ${kindCount(c.kind)}</span></div>` : ""}</div>`];
+<button class="more whybtn" data-why="call-${c.id}" aria-expanded="${openWhy.has("call-" + c.id)}" style="min-height:36px">Details</button>${openWhy.has("call-" + c.id) ? `<div class="col" style="gap:4px">${why.slice(1).map(x => `<span class="sm">${x}</span>`).join("")}<span class="soft xs">${c.phase === "PRE" ? `Found when the team sheets came out: our chance ${Math.round(c.chance)}%, price ${Math.round(c.price)}%. From the confirmed line-ups.` : `Found at ${c.phase === "HT" ? "half time" : c.min + "'"} with the score ${c.h}-${c.a}: our chance ${Math.round(c.chance)}%, price ${Math.round(c.price)}%. From the live match data, read every minute.`}</span><span class="soft xs">${K[0]}: ${kindCount(c.kind)}</span></div>` : ""}</div>`];
 }
 function viewLive(){
   const mine = DATA.picks.filter(p => p.day === TODAY && p.fixture && !p.result && !p.pulled && started(p) && !overdue(p) && leagueOn(p.league)).sort((a, b) => koAt(a) - koAt(b));
@@ -2078,7 +2079,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 130</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 131</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
