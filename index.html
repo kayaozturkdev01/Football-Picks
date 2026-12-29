@@ -600,14 +600,15 @@ function model(p){
 }
 function winsBet(p, i, j){ const n = p.margin || 1; if (p.side === "H") return i - j >= n; if (p.side === "A") return j - i >= n; if (p.side === "O") return i + j > p.goals[0]; if (p.side === "U") return i + j < p.goals[0]; return false; }
 /* ----- the predicted score on a pick: the likeliest score in line with the pick, from the same model as the pick ----- */
-function scoreWins(p, i, j){ const m = passMain(p); if (m) { const n = m.code[1] === "2" ? 2 : 1; return m.code[0] === "H" ? i - j >= n : j - i >= n; } return winsBet(p, i, j); }
+function scoreWins(p, i, j){ const m = passMain(p); return m ? altWins(m.code, i, j) : winsBet(p, i, j); }
+const scoreTied = p => !!passMain(p) || (!p.nobet && ["H", "A", "O", "U"].includes(p.side));
 function predicted(p){
   if (p._ps !== undefined) return p._ps; const m = model(p); if (!m) return (p._ps = null);
   const f = []; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) f.push([m.g[i][j] * 100, i, j]); f.sort((x, y) => y[0] - x[0]);
-  const tied = !!passMain(p) || ["H", "A", "O", "U"].includes(p.side), x = (tied && f.find(s => scoreWins(p, s[1], s[2]))) || f[0];
+  const x = (scoreTied(p) && f.find(s => scoreWins(p, s[1], s[2]))) || f[0];
   return (p._ps = {h: x[1], a: x[2], pct: Math.max(1, Math.round(x[0])), hg: m.lh, ag: m.la});
 }
-const scoreDue = p => !p.result && !started(p) && (!p.nobet || !!passMain(p)) && !!predicted(p);
+const scoreDue = p => !p.result && !started(p) && !!predicted(p);
 function scoreLine(p){
   if (!scoreDue(p)) return ""; const s = predicted(p);
   return `<span class="sline"><span class="soft sm">Predicted score</span><b class="num">${s.h}-${s.a}</b></span>`;
@@ -617,7 +618,7 @@ function storyBox(p){
   const parts = br && br.go ? (String(br.go).match(/[\s\S]*?[.!?]+(?=\s|$)/g) || [String(br.go)]) : [], go = parts.slice(0, 2).join("").trim();
   return `<span class="story"><span class="row between wrap" style="gap:4px 12px;align-items:baseline"><b style="font-weight:700">Predicted score: ${home} ${s.h}-${s.a} ${away}</b></span>
 <span class="sm"><b style="font-weight:650">Why.</b> ${go ? esc(go) + " " : ""}We expect about ${s.hg.toFixed(1)} goals for ${home} and ${s.ag.toFixed(1)} for ${away}.</span>
-<span class="xs soft">Our best single call, in line with the pick. An exact score is hard to hit: this one comes in about ${s.pct} times in 100. It is not a bet and is not counted in the record.</span></span>`;
+<span class="xs soft">${!scoreTied(p) ? "The single most likely score" : isNoPick(p) || p.nobet ? "Our best single call, in line with the most likely bet here" : "Our best single call, in line with the pick"}. An exact score is hard to hit: this one comes in about ${s.pct} times in 100. It is not a bet and is not counted in the record.</span></span>`;
 }
 function bar(pct, wins){ return `<div class="meter${wins ? "" : " lose"}"><i style="width:${Math.max(1, Math.min(100, pct))}%"></i></div>`; }
 function scoreMap(p){
@@ -930,11 +931,11 @@ function noPickLine(p){
 function noPickCard(p){
   const m = passMain(p), why = proof(p), isOpen = openWhy.has(p.id);
   const more = alts(p).filter(a => !a.ours && a.code !== "D" && a.chance >= 55 && a.chance <= 93 && !(m && a.code === m.code)).slice(0, 2);
-  const notes = reasonNote(p) + keptNote(p) + placeNote(p) + tnNote(p) + xiNote(p), has = !!(why || more.length || notes);
+  const notes = reasonNote(p) + keptNote(p) + placeNote(p) + tnNote(p) + xiNote(p), story = storyBox(p), has = !!(why || more.length || notes || story);
   return `<div class="fix nop" data-go="pick-${p.id}">
 <span class="row between" style="gap:12px;align-items:baseline"><span class="nptag">${noPickYet(p) ? "No pick yet" : "No pick"}</span><span class="num soft sm">${ktNow(p)}</span></span>
-<span class="col" style="gap:4px"><span class="npgame">${p.match}</span><span class="soft sm npline">${noPickLine(p)}</span></span>
-<span class="foldbar">${has ? `<button class="more whybtn" data-why="${p.id}" aria-expanded="${isOpen}">Why no pick</button>` : "<span></span>"}<a class="go" href="#pick-${p.id}">Full analysis</a></span>${has && isOpen ? notes + why + (more.length ? `<span class="soft sm alsol">Also likely: ${more.map(a => esc(a.label) + ", " + Math.round(a.chance) + "%").join("; ")}</span>` : "") : ""}</div>`;
+<span class="col" style="gap:4px"><span class="npgame">${p.match}</span><span class="soft sm npline">${noPickLine(p)}</span></span>${scoreLine(p)}
+<span class="foldbar">${has ? `<button class="more whybtn" data-why="${p.id}" aria-expanded="${isOpen}">Why no pick</button>` : "<span></span>"}<a class="go" href="#pick-${p.id}">Full analysis</a></span>${has && isOpen ? story + notes + why + (more.length ? `<span class="soft sm alsol">Also likely: ${more.map(a => esc(a.label) + ", " + Math.round(a.chance) + "%").join("; ")}</span>` : "") : ""}</div>`;
 }
 function fixture(p){
   if (isNoPick(p)) return noPickCard(p);
@@ -969,7 +970,7 @@ function noBets(d, shown){
   if (!list.length) return "";
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   return `<div class="col" style="gap:10px"><div class="col" style="gap:2px"><h2 class="h2">Other games with no pick</h2><span class="soft sm">${list.length} more game${list.length > 1 ? "s" : ""} we researched, with the reason.</span></div>
-<div class="panel" style="gap:0">${list.map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:3px;min-width:0;flex:1"><span class="row between" style="gap:12px;align-items:baseline"><b style="font-weight:650">${p.match}</b><span class="num soft sm">${kt(p)}</span></span><span class="sm">${p.early ? "Preview: " + whyNot(p) : cap(whyNot(p))}</span><span class="soft xs">Leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span></span></a>`).join("")}</div></div>`;
+<div class="panel" style="gap:0">${list.map(p => `<a class="line" href="#pick-${p.id}" style="text-decoration:none"><span class="col" style="gap:3px;min-width:0;flex:1"><span class="row between" style="gap:12px;align-items:baseline"><b style="font-weight:650">${p.match}</b><span class="num soft sm">${kt(p)}</span></span><span class="sm">${p.early ? "Preview: " + whyNot(p) : cap(whyNot(p))}</span><span class="soft xs">Leaned ${p.lean}${p.chance != null && p.price != null ? ", " + Math.round(p.chance) + "% against a price of " + cents(p.price) : ""}</span>${(q => scoreDue(q) ? `<span class="soft xs">Predicted score <b class="num" style="color:var(--ink)">${predicted(q).h}-${predicted(q).a}</b></span>` : "")(passedCard(p) || p)}</span></a>`).join("")}</div></div>`;
 }
 let picksTab = "rec";
 let showNone = false;
@@ -2123,7 +2124,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 136</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 137</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
