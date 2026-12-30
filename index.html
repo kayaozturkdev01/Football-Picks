@@ -203,10 +203,11 @@ a{color:inherit}
 .alsos .add{height:auto;min-height:36px;padding:6px 12px;white-space:normal;text-align:left}
 .pct{font-size:24px;line-height:1;min-width:70px;text-align:right}
 .big{font-size:60px;line-height:.95}
-.rrow{display:grid;grid-template-columns:92px 1fr 56px 84px;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--rule)}
+.rrow{display:grid;grid-template-columns:92px 1fr 62px 74px 84px;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--rule)}
+.rrow .need{font-size:16px;text-align:right;color:var(--soft)}.rrow.rcap{padding:6px 0 2px;border-top:0}.rrow.rcap span{font-size:12px;color:var(--soft);text-align:right}
 .rrow .pct{font-size:20px;min-width:0}
 .rrow .cnt{text-align:right;white-space:nowrap}
-.rrow.sum{grid-template-columns:190px 1fr 56px 84px}
+.rrow.sum{grid-template-columns:190px 1fr 62px 74px 84px}
 .rrow .lab{color:var(--soft);line-height:1.3}
 .ainote{border-style:dashed}
 .livedot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:1px}
@@ -215,7 +216,7 @@ a{color:inherit}
 @media(min-width:1100px){.bpage{display:grid;grid-template-columns:minmax(0,1fr) 432px;gap:40px;align-items:start}.bpage .bgrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
 .livebox[data-k="warn"]{background:var(--price-soft)}.livebox[data-k="bad"]{background:var(--bad-soft)}.livebox[data-k="plain"]{background:var(--paper);border:1px solid var(--rule)}
 .rhead{font-size:13px;font-weight:650;padding-top:10px}
-@media(max-width:620px){.rrow.sum{grid-template-columns:1fr 56px 76px}.rrow.sum .lab{grid-column:1/-1;margin-bottom:-6px}}
+@media(max-width:620px){.rrow,.rrow.sum{grid-template-columns:1fr 60px 74px 76px}.rrow>:first-child{grid-column:1/-1;margin-bottom:-6px}.rrow.rcap>:first-child{display:none}.rrow.rcap>:nth-child(2){visibility:hidden}}
 .pct.thin,.big.thin{color:var(--soft)}
 .slipx{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .advice{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;background:var(--paper)}
@@ -1686,19 +1687,24 @@ function comboResults(d){
 let recSpan = "all";
 const priceOf = x => x.legs ? x.legs.reduce((a, p) => a * p.price / 100, 1) * 100 : x.price;
 const needOf = l => l.length ? l.reduce((a, x) => a + priceOf(x), 0) / l.length : 0;
+const needNum = l => `<span class="num need">${Math.round(needOf(l))}%</span>`, RCAP = `<div class="rrow rcap"><span></span><span></span><span>Won</span><span>Break-even</span><span></span></div>`;
+const BETS = [["a", "Over 1.5"], ["b", "Over 2.5"], ["w", "To win"], ["o", "Other bets"]];
+const betKind = x => x.fav ? (x.fav === 2 ? "o" : "w") : /^Over 1\.5/.test(x.pick || "") ? "a" : /^Over 2\.5/.test(x.pick || "") ? "b" : / to win$/.test(x.pick || "") ? "w" : "o";
 const runPost = (won, need, label, small) => `<div class="gauge" role="img" aria-label="${label}: ${Math.round(won)} in 100 won, ${Math.round(need)} in 100 needed to break even"${small ? ` style="height:22px;margin-top:-4px"` : ""}><div class="track"></div><div class="fill" style="width:${won > 0 ? Math.max(2, Math.min(100, won)) : 0}%"></div><div class="post" style="left:${Math.max(1, Math.min(99, need))}%${small ? ";height:16px;top:8px" : ""}"></div></div>`;
 function recBlock(title, l, none, core, wide){
   const n = l.length, m = core ? l.filter(p => p.level === "low" || p.level === "bal") : l, h = core && m.length ? m : l, split = core && m.length > 0;
   const need = needOf(h), stakes = h.reduce((a, x) => a + (x.result === "Won" ? (100 - priceOf(x)) / priceOf(x) : -1), 0);
   const row = ([k, name]) => { const x = l.filter(p => p.level === k);
-    return `<div class="rrow">${chip(k)}${x.length ? runPost(share(x), needOf(x), name, true) + `<span class="num pct${x.length < 10 ? " thin" : ""}">${share(x)}%</span><span class="soft sm cnt">${wonN(x)} of ${x.length}</span>` : `<span></span><span></span><span class="soft sm cnt">None yet</span>`}</div>`; };
-  const allRow = split ? `<div class="rrow"><span class="sm" style="font-weight:650">All four</span>${runPost(share(l), needOf(l), "All four levels", true)}<span class="num pct">${share(l)}%</span><span class="soft sm cnt">${wonN(l)} of ${l.length}</span></div>` : "";
+    return `<div class="rrow">${chip(k)}${x.length ? runPost(share(x), needOf(x), name, true) + `<span class="num pct${x.length < 10 ? " thin" : ""}">${share(x)}%</span>${needNum(x)}<span class="soft sm cnt">${wonN(x)} of ${x.length}</span>` : `<span></span><span></span><span></span><span class="soft sm cnt">None yet</span>`}</div>`; };
+  const betRow = ([k, name]) => { const x = l.filter(p => betKind(p) === k); return x.length ? `<div class="rrow"><span class="sm" style="font-weight:650">${name}</span>${runPost(share(x), needOf(x), name, true)}<span class="num pct${x.length < 10 ? " thin" : ""}">${share(x)}%</span>${needNum(x)}<span class="soft sm cnt">${wonN(x)} of ${x.length}</span></div>` : ""; };
+  const byBet = l.some(x => x.legs) ? "" : `<span class="rhead" style="padding-top:16px">By bet</span><div class="col" style="gap:0">${RCAP}${BETS.map(betRow).join("")}</div>`;
+  const allRow = split ? `<div class="rrow"><span class="sm" style="font-weight:650">All four</span>${runPost(share(l), needOf(l), "All four levels", true)}<span class="num pct">${share(l)}%</span>${needNum(l)}<span class="soft sm cnt">${wonN(l)} of ${l.length}</span></div>` : "";
   return `<div class="panel"><div class="row between" style="align-items:baseline"><h2 class="h2">${title}</h2>${n ? `<span class="soft sm">${wonN(h)} of ${h.length} won</span>` : ""}</div>
 ${n ? `<div class="${wide ? "grid two rsplit" : "col"}" style="gap:${wide ? "8px 48px" : "12px"}"><div class="col" style="gap:12px"><span class="soft sm" style="margin-top:-6px">${split ? "Low risk and Balanced" : "All four levels"}</span><div class="row" style="gap:10px;align-items:baseline"><span class="num big${h.length < 10 ? " thin" : ""}">${share(h)}%</span><span class="soft">won</span></div>
 ${runPost(share(h), need, title)}
 <div class="gkey"><span><i class="dot" style="background:var(--pitch)"></i>Won <b class="num">${share(h)}%</b></span><span><i class="dot" style="background:var(--price)"></i>Break-even <b class="num">${Math.round(need)}%</b></span></div>
 <div class="row between" style="padding-top:4px"><span class="soft sm">${money(betSize())} on every pick</span><span class="num ${stakes >= 0 ? "won" : "lost"}">${asCash(stakes)}</span></div></div>
-<div class="col" style="gap:0"><span class="rhead">By risk level</span><div class="col" style="gap:0">${LEVELS.map(row).join("")}${allRow}</div></div></div>` : `<span class="soft">${none || "None finished yet"}</span>`}</div>`;
+<div class="col" style="gap:0"><span class="rhead">By risk level</span><div class="col" style="gap:0">${RCAP}${LEVELS.map(row).join("")}${allRow}</div>${byBet}</div></div>` : `<span class="soft">${none || "None finished yet"}</span>`}</div>`;
 }
 function recReason(){
   const rows = DATA.picks.filter(p => p.reason && /^\d+-\d+$/.test(p.score || "")), n = rows.length;
@@ -1729,10 +1735,10 @@ function recLeagues(l){
   const all = Object.entries(by).map(([name, x]) => ({name, x, made: made(x)})).sort((a, b) => b.x.length - a.x.length || b.made - a.made);
   if (!all.length) return "";
   const shown = all.filter(g => g.x.length >= 3).sort((a, b) => (a.x.length >= 5 ? 0 : 1) - (b.x.length >= 5 ? 0 : 1) || b.made - a.made || b.x.length - a.x.length), rest = all.length - shown.length, top = all.filter(g => g.x.length >= 5 && g.name !== "Other").sort((a, b) => b.made - a.made)[0];
-  const row = g => `<div class="rrow sum"><span class="sm lab"${g === top ? ` style="font-weight:650;color:var(--ink)"` : ""}>${esc(g.name)}</span>${runPost(share(g.x), needOf(g.x), g.name, true)}<span class="num pct${g.x.length < 10 ? " thin" : ""}">${share(g.x)}%</span><span class="soft sm cnt">${wonN(g.x)} of ${g.x.length}</span></div>`;
+  const row = g => `<div class="rrow sum"><span class="sm lab"${g === top ? ` style="font-weight:650;color:var(--ink)"` : ""}>${esc(g.name)}</span>${runPost(share(g.x), needOf(g.x), g.name, true)}<span class="num pct${g.x.length < 10 ? " thin" : ""}">${share(g.x)}%</span>${needNum(g.x)}<span class="soft sm cnt">${wonN(g.x)} of ${g.x.length}</span></div>`;
   return `<div class="panel"><div class="row between" style="align-items:baseline;flex-wrap:wrap;gap:4px 16px"><h2 class="h2">By league</h2>${top ? `<span class="soft sm">Top league: <b style="color:var(--ink);font-weight:650">${esc(top.name)}</b>, ${top.made >= 0 ? "up" : "down"} ${money(Math.abs(top.made * betSize()))} at ${aBet()}</span>` : ""}</div>
 <span class="soft sm" style="margin-top:-6px">${top ? "Singles, every level, most profit first. Leagues with only a few results come last." : "Singles, every level. No league has enough results yet to name a top league."}</span>
-${shown.length ? `<div class="col" style="gap:0">${shown.map(row).join("")}</div>` : ""}${rest ? `<span class="soft sm">${rest} more league${rest > 1 ? "s" : ""} with fewer than 3 results.</span>` : ""}</div>`;
+${shown.length ? `<div class="col" style="gap:0">${shown.length ? `<div class="rrow sum rcap"><span></span><span></span><span>Won</span><span>Break-even</span><span></span></div>` : ""}${shown.map(row).join("")}</div>` : ""}${rest ? `<span class="soft sm">${rest} more league${rest > 1 ? "s" : ""} with fewer than 3 results.</span>` : ""}</div>`;
 }
 function viewRecord(combos){
   const yd = daysBack(1), had = d => DATA.picks.some(p => p.day === d && p.result && inRec(p));
@@ -1749,7 +1755,7 @@ ${!combos ? (() => { const w = DATA.picks.filter(p => ready(p) && p.pulled && (!
 ${!combos ? (() => { const cnt = by => { const w = favItems().filter(x => x.fav === by && (!one || x.day === one)); return {n: w.length, won: w.filter(x => x.result === "Won").length, avg: w.length ? Math.round(w.reduce((t, x) => t + x.price, 0) / w.length) : 0}; }, a = cnt(1), b = cnt(2), c = cnt(3), parts = [a.n ? `favourites to win ${a.won} of ${a.n}` : "", b.n ? `by two or more ${b.won} of ${b.n}` : "", c.n ? `sides that had to win ${c.won} of ${c.n}` : ""].filter(Boolean).join(", "); return parts ? `<div class="panel" style="gap:4px"><b style="font-weight:650">${parts.charAt(0).toUpperCase() + parts.slice(1)}</b><span class="soft sm">One bet per game: where a game has no main pick, its favourite bet.${a.n ? ` Favourites to win: games where one side is a heavy favourite, average price ${a.avg}, so ${a.avg} in 100 have to win to break even.` : ""}${b.n ? ` By two or more: average price ${b.avg}.` : ""}${c.n ? ` Sides that had to win: favourites under 75 with clearly more riding on the game, average price ${c.avg}.` : ""} They are also counted in the singles above.</span></div>` : ""; })() + (() => { const w = likelyItems().filter(x => !one || x.day === one); if (!w.length) return ""; const won = w.filter(x => x.result === "Won").length, avg = Math.round(w.reduce((t, x) => t + x.price, 0) / w.length), made = w.reduce((t, x) => t + (x.result === "Won" ? 100 / x.price - 1 : -1), 0);
   return `<div class="panel" style="gap:4px"><b style="font-weight:650">Likely winners with no edge in the price: ${won} of ${w.length}</b><span class="soft sm">Favourites priced clearly above our own chance. They are shown without a star and are not counted in the singles above. Average price ${avg}, so ${avg} in 100 have to win to break even. At ${aBet()}: ${made >= 0 ? "up" : "down"} ${money(Math.abs(made * betSize()))}.</span></div>`; })() : ""}
 ${!combos && !today ? recLeagues(S) + recReason() + recForm() + recNear() + recNoPick() : ""}
-<p class="xs soft" style="max-width:820px">How to read it. The green run is the share that won. The amber post is the average bookmaker price of those bets, which is the share that has to win to break even. Green past the post means the bets beat their prices. A figure in grey rests on fewer than 10 results, too few to judge.${combos ? " Combos are counted from " + longDay(COMBO_FROM) + " and are rebuilt from each day's full list of picks." : ""}</p>
+<p class="xs soft" style="max-width:820px">How to read it. The green run is the share that won. The amber post is the average bookmaker price of those bets, which is the share that has to win to break even. Each row gives both figures: the share that won, then the break-even share. Green past the post means the bets beat their prices. A figure in grey rests on fewer than 10 results, too few to judge.${combos ? " Combos are counted from " + longDay(COMBO_FROM) + " and are rebuilt from each day's full list of picks." : ""}</p>
 ${listDay ? `<h2 class="h2" style="padding-top:6px">${listDay === TODAY ? "Today" : listDay === yd ? "Yesterday" : dayName}, one by one</h2>` + (combos ? comboResults(listDay) : dayResults(listDay, "all", true)) : ""}
 <a class="quiet" href="#history${combos ? "-combos" : ""}">Past 7 days</a>`;
 }
@@ -2124,7 +2130,7 @@ function viewOwner(){
   const names = DATA.leagues.flatMap(g => g[1]);
   return `${head}<div class="row between wrap" style="align-items:flex-end;gap:12px"><div class="col" style="gap:6px"><h1 class="h1">Owner tools</h1>
 <span class="row wrap" style="gap:8px">${ow.ping ? `<span class="tag ${ow.ping.ai ? "good" : "bad"}">${ow.ping.ai ? "AI key set" : "AI key missing"}</span><span class="tag ${ow.ping.football ? "good" : "bad"}">${ow.ping.football ? "Football data: " + esc(ow.ping.feed || "key set") : "Football data key missing"}</span>` : `<span class="soft sm">Checking the engine</span>`}</span></div>
-<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 137</span></span></div>
+<span class="col" style="align-items:flex-end;gap:4px"><button class="more" data-ow="forget" style="min-height:0">Forget the key on this device</button><span class="xs soft">Site version 138</span></span></div>
 ${healthPanel()}
 <div class="panel" id="research"><div class="row between wrap"><h2 class="h2">Analyse any game</h2><span class="soft sm">A few minutes and roughly 20 to 40 cents a game</span></div>
 <div class="days">${days.map(d => `<button class="day" data-ow="date" data-id="${d}" aria-pressed="${d === ow.date}">${dayLabel(d)}</button>`).join("")}</div>
